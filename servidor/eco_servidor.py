@@ -6038,6 +6038,8 @@ def api_finanzas(params: dict) -> dict:
         metas = _fin_metas(con, cid, hoy)
         fijos = _fin_fijos(con, cid, hoy)
         saldo = _fin_totales(con, cid, date(1, 1, 1), date(9999, 12, 31))["queda"]
+        # Lo que traías de antes del periodo: «Te queda» (solo el periodo) + esto = lo que tienes al final.
+        de_antes = _fin_totales(con, cid, date(1, 1, 1), desde - timedelta(days=1))["queda"]
         return {
             "ok": True, "hoy": hoy.isoformat(), "moneda": CFG.get("finanzas", {}).get("moneda") or "$",
             "cuentas": [{"id": c["id"], "nombre": c["nombre"], "tipo": c["tipo"]} for c in cuentas],
@@ -6048,8 +6050,8 @@ def api_finanzas(params: dict) -> dict:
                         "siguiente": _fin_mover(tipo, ref, 1).isoformat(), "es_actual": desde <= hoy <= hasta},
             "totales": _fin_totales(con, cid, desde, hasta),
             "antes": _fin_totales(con, cid, a_desde, a_hasta),
-            "saldo": saldo,
-            "por_categoria": _fin_por_categoria(con, cid, desde, hasta),
+            "saldo": saldo, "de_antes": de_antes,
+            "por_categoria":_fin_por_categoria(con, cid, desde, hasta),
             "por_categoria_ingreso": _fin_por_categoria(con, cid, desde, hasta, "ingreso"),
             "serie": _fin_serie(con, cid, tipo, ref),
             "presupuestos": _fin_presupuestos(con, cid, ref),

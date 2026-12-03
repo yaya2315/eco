@@ -2618,13 +2618,18 @@ function pintarFinanzas() {
     + `<small title="${esc(pie)}"><span class="largo">${esc(pie)}</span><span class="corto">${esc(pieCorto)}</span></small></dd></div>`;
   const cuantos = (n, uno, varios) => (n ? plural(n, uno, varios) : "nada anotado");
   const pctAhorro = t.ingreso && t.ahorro ? Math.round(t.ahorro * 100 / t.ingreso) : 0;
+  // «Te queda» es solo este periodo; abajo va lo que traías de antes, para que cuadre con lo que tienes.
+  const deAntes = d.de_antes || 0;
+  const conAntes = `${deAntes < 0 ? "−" : "+"} ${dinero(Math.abs(deAntes))} de antes`;
+  const pieQueda = deAntes ? `${conAntes} = ${dinero(t.queda + deAntes)}${p.es_actual ? "" : " al final"}` : "ingresos menos gastos y ahorro";
+  const pieQuedaCorto = deAntes ? conAntes : "ingresos − gastos";
   $("fin-kpis").innerHTML =
     kpi("Ingresos", " " + FIN_DE[p.tipo], dinero(t.ingreso), cuantos(nIng, "ingreso", "ingresos"), cuantos(nIng, "ingreso", "ingresos"))
     + kpi("Gastos", " " + FIN_DE[p.tipo], dinero(t.gasto), cambio || cuantos(nGas, "gasto", "gastos"), cambio ? cambio.split(" vs.")[0].replace(/^−(.*)$/, "$1 menos").replace(/^\+(.*)$/, "$1 más") : cuantos(nGas, "gasto", "gastos"))
     + kpi("Ahorrado", "", dinero(t.ahorro), pctAhorro ? pctAhorro + " % de lo que entró" : "para tus metas", pctAhorro ? pctAhorro + " % de ingresos" : "para tus metas")
     + kpi(t.queda < 0 ? "Te pasaste" : "Te queda", "", dinero(Math.abs(t.queda)),
-      conDiario ? `${dinero(c.diario)} por día hasta fin de mes` : `en la cuenta: ${dinero(d.saldo)}`,
-      conDiario ? `${dinero(c.diario)} por día` : `saldo ${dinero(d.saldo)}`, " queda" + (t.queda < 0 ? " negativo" : ""));
+      conDiario ? `${dinero(c.diario)} por día hasta fin de mes` : pieQueda,
+      conDiario ? `${dinero(c.diario)} por día` : pieQuedaCorto, " queda" + (t.queda < 0 ? " negativo" : ""));
 
   $("fin-dona").innerHTML = donaHTML(d.por_categoria, t.gasto);
   $("fin-serie-titulo").textContent = FIN_SERIE[p.tipo];
