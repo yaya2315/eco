@@ -2618,18 +2618,22 @@ function pintarFinanzas() {
     + `<small title="${esc(pie)}"><span class="largo">${esc(pie)}</span><span class="corto">${esc(pieCorto)}</span></small></dd></div>`;
   const cuantos = (n, uno, varios) => (n ? plural(n, uno, varios) : "nada anotado");
   const pctAhorro = t.ingreso && t.ahorro ? Math.round(t.ahorro * 100 / t.ingreso) : 0;
-  // «Te queda» es solo este periodo; abajo va lo que traías de antes, para que cuadre con lo que tienes.
-  const deAntes = d.de_antes || 0;
-  const conAntes = `${deAntes < 0 ? "−" : "+"} ${dinero(Math.abs(deAntes))} de antes`;
-  const pieQueda = deAntes ? `${conAntes} = ${dinero(t.queda + deAntes)}${p.es_actual ? "" : " al final"}` : "ingresos menos gastos y ahorro";
-  const pieQuedaCorto = deAntes ? conAntes : "ingresos − gastos";
+  // «Te queda» es lo que de verdad tienes (al final del periodo). Si el periodo no empezó en cero, abajo va
+  // solo lo que cambió en él: nunca una suma aparte.
+  const tienes = t.queda + (d.de_antes || 0);
+  const enEste = { dia: ["hoy", "ese día"], semana: ["esta semana", "esa semana"], mes: ["este mes", "ese mes"],
+                   anio: ["este año", "ese año"] }[p.tipo][p.es_actual ? 0 : 1];
+  const cambioPeriodo = `${t.queda < 0 ? "−" : "+"}${dinero(Math.abs(t.queda))}`;
+  const pieQueda = !d.de_antes ? "ingresos menos gastos y ahorro"
+    : t.queda ? `${enEste}: ${cambioPeriodo}` : `sin cambios ${enEste}`;
+  const pieQuedaCorto = !d.de_antes ? "ingresos − gastos" : t.queda ? `${cambioPeriodo} ${enEste}` : `sin cambios ${enEste}`;
   $("fin-kpis").innerHTML =
     kpi("Ingresos", " " + FIN_DE[p.tipo], dinero(t.ingreso), cuantos(nIng, "ingreso", "ingresos"), cuantos(nIng, "ingreso", "ingresos"))
     + kpi("Gastos", " " + FIN_DE[p.tipo], dinero(t.gasto), cambio || cuantos(nGas, "gasto", "gastos"), cambio ? cambio.split(" vs.")[0].replace(/^−(.*)$/, "$1 menos").replace(/^\+(.*)$/, "$1 más") : cuantos(nGas, "gasto", "gastos"))
     + kpi("Ahorrado", "", dinero(t.ahorro), pctAhorro ? pctAhorro + " % de lo que entró" : "para tus metas", pctAhorro ? pctAhorro + " % de ingresos" : "para tus metas")
-    + kpi(t.queda < 0 ? "Te pasaste" : "Te queda", "", dinero(Math.abs(t.queda)),
+    + kpi(tienes < 0 ? "Te pasaste" : "Te queda", "", dinero(Math.abs(tienes)),
       conDiario ? `${dinero(c.diario)} por día hasta fin de mes` : pieQueda,
-      conDiario ? `${dinero(c.diario)} por día` : pieQuedaCorto, " queda" + (t.queda < 0 ? " negativo" : ""));
+      conDiario ? `${dinero(c.diario)} por día` : pieQuedaCorto, " queda" + (tienes < 0 ? " negativo" : ""));
 
   $("fin-dona").innerHTML = donaHTML(d.por_categoria, t.gasto);
   $("fin-serie-titulo").textContent = FIN_SERIE[p.tipo];
