@@ -65,17 +65,17 @@ class MainActivity : Activity() {
         private const val REQ_SMS = 12
 
         // Paleta (contrastes verificados contra el fondo: texto 17:1, secundario 8:1).
-        private const val C_BG = 0xFF0A0A12.toInt()
-        private const val C_SURFACE = 0xFF14141F.toInt()
-        private const val C_SURFACE_2 = 0xFF1C1C2A.toInt()
-        private const val C_BORDER = 0xFF2A2A3D.toInt()
-        private const val C_TEXT = 0xFFEEEEF6.toInt()
-        private const val C_MUTED = 0xFFA3A3BA.toInt()
-        private const val C_ACCENT = 0xFF6B5BF5.toInt()
-        private const val C_ACCENT_DEEP = 0xFF4A3BD6.toInt()
-        private const val C_ACCENT_SOFT = 0xFFB8AEFF.toInt()
+        private const val C_BG = 0xFF070708.toInt()
+        private const val C_SURFACE = 0xFF0E0E10.toInt()
+        private const val C_SURFACE_2 = 0xFF151518.toInt()
+        private const val C_BORDER = 0xFF212126.toInt()
+        private const val C_TEXT = 0xFFEDEDEF.toInt()
+        private const val C_MUTED = 0xFFA1A1A8.toInt()
+        private const val C_ACCENT = 0xFFE2343B.toInt()
+        private const val C_ACCENT_DEEP = 0xFF8E141B.toInt()
+        private const val C_ACCENT_SOFT = 0xFFF2797D.toInt()
         private const val C_LIVE = 0xFF3DDC97.toInt()
-        private const val C_REC = 0xFFFF5C7A.toInt()
+        private const val C_REC = 0xFFFF5A5F.toInt()
         private const val C_WARN = 0xFFFFB547.toInt()
 
         // Secciones de abajo: botones con ícono que despliegan su panel (una a la vez).
@@ -764,7 +764,7 @@ class MainActivity : Activity() {
     private fun buildUi(): View {
         scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(C_BG)
+            setBackgroundResource(R.drawable.fondo_eco)
             clipToPadding = false
         }
         val frame = FrameLayout(this)
@@ -788,7 +788,7 @@ class MainActivity : Activity() {
         )
 
         // Encabezado
-        col.addView(label("BLACK HOLE CODE", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f })
+        col.addView(label("BLACK HOLE CODE", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f })
         col.addView(label("Eco", 34f, C_TEXT, medium = true), lp(top = 4))
         col.addView(label("Tu memoria de bolsillo.", 15f, C_MUTED), lp(top = 2))
 
@@ -933,9 +933,9 @@ class MainActivity : Activity() {
             if (boton.contentDescription != descripcion) boton.contentDescription = descripcion
             if (!cambio) continue
             boton.background = ripple(
-                if (abierta) rounded(0x266B5BF5, 14, 0x8C6B5BF5.toInt()) else rounded(0x00000000, 14), 14
+                if (abierta) rounded(C_SURFACE_2, 14, 0xFF2C2C32.toInt()) else rounded(0x00000000, 14), 14
             )
-            seccionIconos[i].imageTintList = ColorStateList.valueOf(if (abierta) C_ACCENT_SOFT else C_MUTED)
+            seccionIconos[i].imageTintList = ColorStateList.valueOf(if (abierta) C_TEXT else C_MUTED)
             if (Build.VERSION.SDK_INT >= 30) boton.stateDescription = if (abierta) "Abierta" else "Cerrada"
             val panel = seccionPaneles[i]
             if (abierta && panel.visibility != View.VISIBLE) {
@@ -966,15 +966,15 @@ class MainActivity : Activity() {
     private fun buildUpdateCard(): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x336B5BF5, C_SURFACE)).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF141416.toInt(), C_SURFACE)).apply {
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), 0x66B8AEFF)
+                setStroke(dp(1), C_BORDER)
             }
             setPadding(dp(18), dp(16), dp(18), dp(18))
             visibility = View.GONE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        card.addView(label("ACTUALIZACIÓN", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.12f })
+        card.addView(label("Actualización", 12f, C_MUTED, medium = true))
         updateTitle = label("Hay una versión nueva", 17f, C_TEXT, medium = true)
         card.addView(updateTitle, lp(top = 4))
         updateStatus = label("", 13f, C_MUTED).apply { setLineSpacing(0f, 1.2f) }
@@ -1028,7 +1028,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        val stage = FrameLayout(this)
+        // Humo rojo detrás del botón: luz que sale de atrás, sin brillo en el botón mismo.
+        val stage = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(120).toFloat()
+                colors = intArrayOf(0x55E2343B, 0x228E141B, 0x00070708)
+            }
+        }
         val size = dp(184)
         halo = View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(C_ACCENT) }
@@ -1039,7 +1046,7 @@ class MainActivity : Activity() {
 
         val face = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(C_ACCENT, C_ACCENT_DEEP)).apply {
             shape = GradientDrawable.OVAL
-            setStroke(dp(1), 0x33FFFFFF)
+            setStroke(dp(1), 0x26FFFFFF)
         }
         val mask = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFFFFFF.toInt()) }
         saveButton = TextView(this).apply {
@@ -1049,7 +1056,7 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), face, mask)
-            elevation = dp(10).toFloat()
+            elevation = dp(4).toFloat()
             isClickable = true
             isFocusable = true
             contentDescription = "Guardar momento"
@@ -1200,7 +1207,7 @@ class MainActivity : Activity() {
         }
         barraAntes = View(this).apply {
             background = GradientDrawable().apply {
-                setColor(0xFF8E83F0.toInt())
+                setColor(0xFFF2797D.toInt())
                 cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
             }
         }
@@ -1737,9 +1744,10 @@ class MainActivity : Activity() {
         RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), content, rounded(0xFFFFFFFF.toInt(), radius))
 
     private fun styleButton(b: Button, primary: Boolean) {
-        val bg = if (primary) rounded(C_ACCENT, 14) else rounded(C_SURFACE_2, 14, C_BORDER)
+        // Los botones principales van claros con letra negra: el rojo queda para «Guardar momento» y el peligro.
+        val bg = if (primary) rounded(0xFFECECEE.toInt(), 14) else rounded(C_SURFACE_2, 14, C_BORDER)
         b.background = ripple(bg, 14)
-        b.setTextColor(if (primary) 0xFFFFFFFF.toInt() else C_TEXT)
+        b.setTextColor(if (primary) 0xFF0A0A0B.toInt() else C_TEXT)
     }
 
     private fun button(text: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
@@ -1760,7 +1768,7 @@ class MainActivity : Activity() {
         inputType = type
         textSize = 15f
         setTextColor(C_TEXT)
-        setHintTextColor(0xFF8C8CA6.toInt())
+        setHintTextColor(0xFF8A8A93.toInt())
         background = rounded(C_SURFACE_2, 12, C_BORDER)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         minHeight = dp(48)

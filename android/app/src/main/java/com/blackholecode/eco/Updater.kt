@@ -190,7 +190,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         )
         val n = Notification.Builder(context, EcoService.CH_ALERTS)
             .setSmallIcon(R.drawable.ic_eco)
-            .setColor(0xFF6B5BF5.toInt())
+            .setColor(0xFFE2343B.toInt())
             .setContentTitle("Eco se actualizó (versión ${Updater.installedName(context)})")
             .setContentText("Toca para volver a escuchar.")
             .setContentIntent(open)

@@ -104,7 +104,7 @@ object Emergencia {
         }
         val n = Notification.Builder(context, CH_PELIGRO)
             .setSmallIcon(R.drawable.ic_eco)
-            .setColor(0xFFFF5C7A.toInt())
+            .setColor(0xFFFF5A5F.toInt())
             .setContentTitle("¿Estás bien?")
             .setContentText(quePaso.ifBlank { "Algo de lo que guardaste suena a peligro." })
             .setStyle(Notification.BigTextStyle().bigText(detalle))

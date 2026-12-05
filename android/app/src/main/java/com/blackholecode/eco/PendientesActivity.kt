@@ -45,17 +45,17 @@ import kotlin.math.roundToInt
 class PendientesActivity : Activity() {
 
     companion object {
-        private const val C_BG = 0xFF0A0A12.toInt()
-        private const val C_SURFACE = 0xFF14141F.toInt()
-        private const val C_SURFACE_2 = 0xFF1C1C2A.toInt()
-        private const val C_BORDER = 0xFF2A2A3D.toInt()
-        private const val C_TEXT = 0xFFEEEEF6.toInt()
-        private const val C_MUTED = 0xFFA3A3BA.toInt()
-        private const val C_FAINT = 0xFF8C8CA6.toInt()
-        private const val C_ACCENT = 0xFF6B5BF5.toInt()
-        private const val C_ACCENT_SOFT = 0xFFB8AEFF.toInt()
+        private const val C_BG = 0xFF070708.toInt()
+        private const val C_SURFACE = 0xFF0E0E10.toInt()
+        private const val C_SURFACE_2 = 0xFF151518.toInt()
+        private const val C_BORDER = 0xFF212126.toInt()
+        private const val C_TEXT = 0xFFEDEDEF.toInt()
+        private const val C_MUTED = 0xFFA1A1A8.toInt()
+        private const val C_FAINT = 0xFF8A8A93.toInt()
+        private const val C_ACCENT = 0xFFE2343B.toInt()
+        private const val C_ACCENT_SOFT = 0xFFF2797D.toInt()
         private const val C_WARN = 0xFFFFB547.toInt()
-        private const val C_REC = 0xFFFF5C7A.toInt()
+        private const val C_REC = 0xFFFF5A5F.toInt()
         private const val C_LIVE = 0xFF3DDC97.toInt()
 
         private const val TODOS = "todos"
@@ -96,7 +96,7 @@ class PendientesActivity : Activity() {
         prefs = Prefs(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(C_BG)
+            setBackgroundResource(R.drawable.fondo_eco)
         }
         col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -135,7 +135,7 @@ class PendientesActivity : Activity() {
             contentDescription = "Volver a Eco"
             setOnClickListener { finish() }
         })
-        col.addView(label("BLACK HOLE CODE", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f }, lp(top = 16))
+        col.addView(label("BLACK HOLE CODE", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f }, lp(top = 16))
         col.addView(label("Pendientes", 30f, C_TEXT, medium = true).apply { marcarTitulo(this) }, lp(top = 4))
         subtitulo = label("Lo que tienes por hacer, hasta que lo marques.", 15f, C_MUTED)
         col.addView(subtitulo, lp(top = 2))
@@ -171,8 +171,8 @@ class PendientesActivity : Activity() {
             minimumHeight = dp(48)
             stateListAnimator = null
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = ripple(rounded(C_ACCENT, 14), 14)
-            setTextColor(0xFFFFFFFF.toInt())
+            background = ripple(rounded(0xFFECECEE.toInt(), 14), 14)
+            setTextColor(0xFF0A0A0B.toInt())
             setOnClickListener { agregar() }
         }
         fila.addView(botonAgregar, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })

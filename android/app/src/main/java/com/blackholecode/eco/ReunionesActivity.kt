@@ -38,14 +38,14 @@ class ReunionesActivity : Activity() {
         /** Id de la reunión que hay que abrir directo (lo manda la notificación "tu reunión está lista"). */
         const val EXTRA_ID = "reunion_id"
 
-        private const val C_BG = 0xFF0A0A12.toInt()
-        private const val C_SURFACE = 0xFF14141F.toInt()
-        private const val C_SURFACE_2 = 0xFF1C1C2A.toInt()
-        private const val C_BORDER = 0xFF2A2A3D.toInt()
-        private const val C_TEXT = 0xFFEEEEF6.toInt()
-        private const val C_MUTED = 0xFFA3A3BA.toInt()
-        private const val C_ACCENT = 0xFF6B5BF5.toInt()
-        private const val C_ACCENT_SOFT = 0xFFB8AEFF.toInt()
+        private const val C_BG = 0xFF070708.toInt()
+        private const val C_SURFACE = 0xFF0E0E10.toInt()
+        private const val C_SURFACE_2 = 0xFF151518.toInt()
+        private const val C_BORDER = 0xFF212126.toInt()
+        private const val C_TEXT = 0xFFEDEDEF.toInt()
+        private const val C_MUTED = 0xFFA1A1A8.toInt()
+        private const val C_ACCENT = 0xFFE2343B.toInt()
+        private const val C_ACCENT_SOFT = 0xFFF2797D.toInt()
         private const val C_WARN = 0xFFFFB547.toInt()
     }
 
@@ -67,7 +67,7 @@ class ReunionesActivity : Activity() {
         tipo = getSharedPreferences("eco_reuniones", MODE_PRIVATE).getString("tipo", "reunion") ?: "reunion"
         scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(C_BG)
+            setBackgroundResource(R.drawable.fondo_eco)
         }
         col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -307,7 +307,7 @@ class ReunionesActivity : Activity() {
         val titulo = m.optString("titulo").ifBlank { cosa.replaceFirstChar { it.uppercase() } }
         val duracion = duracionTexto(m.optDouble("duracion", 0.0))
         val meta = listOf(m.optString("fecha"), m.optString("hora"), duracion).filter { it.isNotBlank() }.joinToString(" · ")
-        col.addView(label(cosa.uppercase(), 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f }, lp(top = if (abiertaDeFrente) 0 else 16))
+        col.addView(label(cosa.uppercase(), 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f }, lp(top = if (abiertaDeFrente) 0 else 16))
         col.addView(label(titulo, 26f, C_TEXT, medium = true).apply { marcarTitulo(this) }, lp(top = 4))
         col.addView(label(meta, 14f, C_MUTED), lp(top = 4))
 
@@ -338,7 +338,7 @@ class ReunionesActivity : Activity() {
 
         val cronica = if (m.isNull("cronica")) "" else m.optString("cronica")
         if (cronica.isNotBlank()) {
-            col.addView(label("LO QUE PASÓ", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.12f }, lp(top = 26))
+            col.addView(label("LO QUE PASÓ", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.12f }, lp(top = 26))
             agregarCronica(cronica)
             col.addView(boton("Compartir la crónica") { compartir(titulo, meta, cronica) }, lp(top = 24))
         } else if (!esClase) {
@@ -398,7 +398,7 @@ class ReunionesActivity : Activity() {
     private fun encabezado(titulo: String, subtitulo: String) {
         col.removeAllViews()
         if (!abiertaDeFrente) col.addView(botonAtras())
-        col.addView(label("BLACK HOLE CODE", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f }, lp(top = 16))
+        col.addView(label("BLACK HOLE CODE", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f }, lp(top = 16))
         col.addView(label(titulo, 30f, C_TEXT, medium = true).apply { marcarTitulo(this) }, lp(top = 4))
         col.addView(label(subtitulo, 15f, C_MUTED), lp(top = 2))
     }
@@ -472,8 +472,8 @@ class ReunionesActivity : Activity() {
         minimumHeight = dp(52)
         stateListAnimator = null
         setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = ripple(rounded(C_ACCENT, 16), 16)
-        setTextColor(0xFFFFFFFF.toInt())
+        background = ripple(rounded(0xFFECECEE.toInt(), 16), 16)
+        setTextColor(0xFF0A0A0B.toInt())
         setOnClickListener { onClick() }
     }
 

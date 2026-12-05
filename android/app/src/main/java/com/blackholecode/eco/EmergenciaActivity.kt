@@ -56,13 +56,13 @@ class EmergenciaActivity : Activity() {
         private const val SMS_REINTENTOS = 10
         private const val SMS_ESPERA_MS = 30_000L
 
-        private const val C_BG = 0xFF0A0A12.toInt()
-        private const val C_SURFACE = 0xFF14141F.toInt()
-        private const val C_SURFACE_2 = 0xFF1C1C2A.toInt()
-        private const val C_BORDER = 0xFF2A2A3D.toInt()
-        private const val C_TEXT = 0xFFEEEEF6.toInt()
-        private const val C_MUTED = 0xFFA3A3BA.toInt()
-        private const val C_REC = 0xFFFF5C7A.toInt()
+        private const val C_BG = 0xFF070708.toInt()
+        private const val C_SURFACE = 0xFF0E0E10.toInt()
+        private const val C_SURFACE_2 = 0xFF151518.toInt()
+        private const val C_BORDER = 0xFF212126.toInt()
+        private const val C_TEXT = 0xFFEDEDEF.toInt()
+        private const val C_MUTED = 0xFFA1A1A8.toInt()
+        private const val C_REC = 0xFFFF5A5F.toInt()
         private const val C_REC_DEEP = 0xFFD9364F.toInt()  // fondo del botón: el blanco se lee bien encima
         private const val C_REC_PRESS = 0xFFB82A41.toInt()
         private const val C_LIVE = 0xFF3DDC97.toInt()
@@ -480,7 +480,7 @@ class EmergenciaActivity : Activity() {
         if (modo == Emergencia.MODO_DETECCION && (quePaso.isNotBlank() || frase.isNotBlank())) {
             val tarjeta = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(0x26FF5C7A, 16, 0x66FF5C7A)
+                background = rounded(0x26FF5A5F, 16, 0x66FF5A5F)
                 setPadding(dp(16), dp(14), dp(16), dp(14))
             }
             if (quePaso.isNotBlank()) tarjeta.addView(label(quePaso, 16f, C_TEXT, medium = true))
@@ -537,7 +537,7 @@ class EmergenciaActivity : Activity() {
         salirBoton = boton(salir, C_SURFACE_2, C_TEXT, C_BORDER) { estoyBien() }
         col.addView(salirBoton, lp(top = 24))
         if (!prueba) {
-            col.addView(boton("Llamar al 911", 0x00000000, C_REC, 0x66FF5C7A) { llamar911() }, lp(top = 10))
+            col.addView(boton("Llamar al 911", 0x00000000, C_REC, 0x66FF5A5F) { llamar911() }, lp(top = 10))
         }
         return scroll
     }

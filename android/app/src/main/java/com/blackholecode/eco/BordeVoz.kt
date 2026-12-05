@@ -128,7 +128,7 @@ object BordeVoz {
         private val g = 44f * resources.displayMetrics.density   // qué tan adentro llega el brillo
         private val posiciones = floatArrayOf(0f, 0.22f, 0.5f, 0.78f, 1f)
         private val colores = intArrayOf(
-            0xF22F6BFF.toInt(), 0x9E4A86FF.toInt(), 0x476A9FFF.toInt(), 0x147FB2FF, 0x007FB2FF,
+            0xF2E2343B.toInt(), 0x9EE8474D.toInt(), 0x47EE6166.toInt(), 0x14F07A7E, 0x00F07A7E,
         )
         private val coloresAlReves = colores.reversedArray()
         private val posicionesAlReves = posiciones.map { 1f - it }.reversed().toFloatArray()

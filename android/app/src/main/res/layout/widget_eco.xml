@@ -35,7 +35,7 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Eco apagado"
-            android:textColor="#FFEEEEF6"
+            android:textColor="#FFEDEDEF"
             android:textSize="15sp" />
     </LinearLayout>
 
@@ -48,7 +48,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="No está escuchando"
-        android:textColor="#FFA3A3BA"
+        android:textColor="#FFA1A1A8"
         android:textSize="13sp" />
 
     <TextView

@@ -168,7 +168,7 @@ class FinanzasActivity : Activity() {
     // ───────────────────────── Estructura fija ─────────────────────────
 
     private fun construir(): View {
-        val raiz = FrameLayout(this).apply { setBackgroundColor(C_BG) }
+        val raiz = FrameLayout(this).apply { setBackgroundResource(R.drawable.fondo_eco) }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -192,7 +192,7 @@ class FinanzasActivity : Activity() {
         cabecera = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF241F4D.toInt(), C_SURFACE)
+                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1A0C0E.toInt(), C_SURFACE)
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), C_BORDER)
@@ -220,7 +220,7 @@ class FinanzasActivity : Activity() {
                 shape = GradientDrawable.OVAL
                 setColor(C_ACCENT)
             }, 32)
-            elevation = dp(8).toFloat()
+            elevation = dp(4).toFloat()
             isClickable = true
             isFocusable = true
             setOnClickListener { abrirAnadir() }
@@ -297,7 +297,7 @@ class FinanzasActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), 0, dp(24), dp(16))
         }
-        cabeza.addView(label("FINANZAS", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f })
+        cabeza.addView(label("FINANZAS", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f })
         cabeza.addView(label(nombreCuenta(), 22f, C_TEXT, medium = true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1516,8 +1516,8 @@ class FinanzasActivity : Activity() {
         minimumHeight = dp(48)
         stateListAnimator = null
         setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = Fin.ripple(this@FinanzasActivity, if (principal) rounded(C_ACCENT, 14) else rounded(C_SURFACE_2, 14, C_BORDER), 14)
-        setTextColor(if (principal) Fin.BLANCO else C_TEXT)
+        background = Fin.ripple(this@FinanzasActivity, if (principal) rounded(0xFFECECEE.toInt(), 14) else rounded(C_SURFACE_2, 14, C_BORDER), 14)
+        setTextColor(if (principal) 0xFF0A0A0B.toInt() else C_TEXT)
         setOnClickListener { onClick() }
     }
 }

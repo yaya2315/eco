@@ -47,15 +47,15 @@ class ChatReunionActivity : Activity() {
         const val EXTRA_ID = "chat_reunion_id"
         const val EXTRA_TITULO = "chat_reunion_titulo"
 
-        private const val C_BG = 0xFF0A0A12.toInt()
-        private const val C_SURFACE = 0xFF14141F.toInt()
-        private const val C_SURFACE_2 = 0xFF1C1C2A.toInt()
-        private const val C_BORDER = 0xFF2A2A3D.toInt()
-        private const val C_TEXT = 0xFFEEEEF6.toInt()
-        private const val C_MUTED = 0xFFA3A3BA.toInt()
-        private const val C_FAINT = 0xFF8C8CA6.toInt()
-        private const val C_ACCENT = 0xFF6B5BF5.toInt()
-        private const val C_ACCENT_SOFT = 0xFFB8AEFF.toInt()
+        private const val C_BG = 0xFF070708.toInt()
+        private const val C_SURFACE = 0xFF0E0E10.toInt()
+        private const val C_SURFACE_2 = 0xFF151518.toInt()
+        private const val C_BORDER = 0xFF212126.toInt()
+        private const val C_TEXT = 0xFFEDEDEF.toInt()
+        private const val C_MUTED = 0xFFA1A1A8.toInt()
+        private const val C_FAINT = 0xFF8A8A93.toInt()
+        private const val C_ACCENT = 0xFFE2343B.toInt()
+        private const val C_ACCENT_SOFT = 0xFFF2797D.toInt()
         private const val C_WARN = 0xFFFFB547.toInt()
 
         private const val CADA_MS = 3000L   // cada cuánto se pregunta si ya respondió (solo con la pantalla abierta)
@@ -129,7 +129,7 @@ class ChatReunionActivity : Activity() {
     private fun construir(tituloInicial: String): View {
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(C_BG)
+            setBackgroundResource(R.drawable.fondo_eco)
         }
 
         // Arriba: volver, qué grabación es y borrar la conversación.
@@ -162,7 +162,7 @@ class ChatReunionActivity : Activity() {
         }
         fila.addView(borrarV)
         cabeza.addView(fila)
-        tipoV = label("", 11f, C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.18f }
+        tipoV = label("", 11f, C_MUTED, medium = true).apply { letterSpacing = 0.18f }
         cabeza.addView(tipoV, lp(top = 2))
         tituloV = label(tituloInicial, 20f, C_TEXT, medium = true).apply {
             maxLines = 2
@@ -226,9 +226,9 @@ class ChatReunionActivity : Activity() {
             })
         }
         escribir.addView(campo, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        enviar = label("↑", 22f, 0xFFFFFFFF.toInt(), medium = true).apply {
+        enviar = label("↑", 22f, 0xFF0A0A0B.toInt(), medium = true).apply {
             gravity = Gravity.CENTER
-            background = ripple(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(C_ACCENT) }, 24)
+            background = ripple(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFECECEE.toInt()) }, 24)
             contentDescription = "Preguntar"
             isClickable = true
             isFocusable = true
@@ -468,11 +468,11 @@ class ChatReunionActivity : Activity() {
         val anchoMax = (resources.displayMetrics.widthPixels * 0.82f).roundToInt()
         if (m.optString("rol") == "yo") {
             val caja = LinearLayout(this).apply { gravity = Gravity.END }
-            caja.addView(label(texto, 16f, 0xFFFFFFFF.toInt()).apply {
+            caja.addView(label(texto, 16f, C_TEXT).apply {
                 maxWidth = anchoMax
                 setLineSpacing(0f, 1.25f)
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = burbuja(C_ACCENT, null, mia = true)
+                background = burbuja(0xFF1C1C20.toInt(), 0xFF2C2C32.toInt(), mia = true)
                 setTextIsSelectable(true)
                 contentDescription = "Tú preguntaste: $texto"
             })
@@ -514,7 +514,7 @@ class ChatReunionActivity : Activity() {
                 val cuerpo = label("«${cita.optString("texto")}»", 14f, C_MUTED).apply {
                     setLineSpacing(0f, 1.3f)
                     setPadding(dp(14), dp(10), dp(14), dp(10))
-                    background = rounded(0x0FB8AEFF, 10)
+                    background = rounded(0x0FF2797D, 10)
                     visibility = if (clave in citasAbiertas) View.VISIBLE else View.GONE
                     setTextIsSelectable(true)
                 }

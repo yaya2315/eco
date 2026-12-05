@@ -122,7 +122,7 @@ class FinanzasAnadirActivity : Activity() {
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(C_BG)
+            setBackgroundResource(R.drawable.fondo_eco)
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -182,7 +182,7 @@ class FinanzasAnadirActivity : Activity() {
         })
         campoMonto = EditText(this).apply {
             hint = "0"
-            setHintTextColor(0xFF55556E.toInt())
+            setHintTextColor(0xFF55555C.toInt())
             setTextColor(C_TEXT)
             textSize = 44f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -253,8 +253,8 @@ class FinanzasAnadirActivity : Activity() {
             minHeight = dp(56)
             minimumHeight = dp(56)
             stateListAnimator = null
-            background = Fin.ripple(this@FinanzasAnadirActivity, rounded(C_ACCENT, 28), 28)
-            setTextColor(Fin.BLANCO)
+            background = Fin.ripple(this@FinanzasAnadirActivity, rounded(0xFFECECEE.toInt(), 28), 28)
+            setTextColor(0xFF0A0A0B.toInt())
             setOnClickListener { anadir() }
         }
         col.addView(botonAnadir, lp(top = 24))

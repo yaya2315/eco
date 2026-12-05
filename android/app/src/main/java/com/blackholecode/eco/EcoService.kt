@@ -83,7 +83,7 @@ class EcoService : Service() {
         private const val LATIDO_EVERY_ROUNDS = 5
         private const val ALERTA_RAPIDA_MS = 20_000L
         private const val VIGILAR_MS = 10 * 60_000L
-        private const val ACCENT = 0xFF6B5BF5.toInt()
+        private const val ACCENT = 0xFFE2343B.toInt()
 
         /** Pausa automática por batería: a este % sin cargador se pausa; vuelve al cargar o al pasar de 25 %. */
         const val BATERIA_PAUSA = 20
