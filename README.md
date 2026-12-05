@@ -96,6 +96,23 @@ La primera vez que llegue un audio, Whisper descarga el modelo `small` (unos 500
 - En `config.toml` pon `proveedor = "ollama"`.
 - Es más lento en tu Ryzen que en la nube, pero nada sale de tu casa.
 
+**Opción C: Gemini** (rápido y con capa gratis, de Google).
+- En aistudio.google.com toca **Get API key › Create API key** y cópiala.
+- En `config.toml`, sección `[ia]`: `proveedor = "gemini"` y la clave en `gemini_api_key`. Reinicia Eco y prueba con `python eco_servidor.py --probar`.
+- La capa gratis tiene **límite de pedidos por minuto y por día** (Google lo cambia seguido; el tuyo lo ves en aistudio.google.com/rate-limit). Eco espacia los pedidos, y si se acaba el cupo del día o no hay internet, **sigue solo con Ollama**: no se pierde nada. Por eso conviene dejar Ollama instalado.
+- Ten en cuenta: en la capa gratis Google puede usar lo que le mandas para mejorar sus productos. Sale a internet el **texto** de tus momentos y reuniones (el audio no; las fotos se leen en la laptop).
+
+**Las dos a la vez: Ollama para todo y Gemini solo para preguntar a tus reuniones.** Transcribir y anotar sigue en la laptop; cuando abres una reunión o clase ya grabada y le haces preguntas, responde Gemini en segundos, leyendo la transcripción completa (con Ollama solo lee unos pedazos). Si Gemini no responde, contesta Ollama como siempre. En `config.toml`:
+
+```toml
+[ia]
+proveedor = "ollama"
+gemini_api_key = "…"          # tu clave de aistudio.google.com
+gemini_preguntas = true
+```
+
+Así solo sale a internet la reunión a la que le preguntas, y solo cuando le preguntas. Cada pregunta gasta un pedido del cupo gratis.
+
 **Siempre el mejor modelo (sin importar cuánto tarde).** Por defecto Eco cambia solo a uno más rápido y peor cuando la laptop va con batería, hay mucha cola o el modelo bueno todavía no está bajado. Para que **nunca** lo haga, en `config.toml`:
 
 ```toml

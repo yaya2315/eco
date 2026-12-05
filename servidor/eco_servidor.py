@@ -97,6 +97,14 @@ DEFAULTS: dict = {
         "ollama_vision": "qwen2.5vl:3b",   # lee las fotos que mandas por Telegram
         "ollama_embed": "embeddinggemma",  # entiende el significado para "pregúntale a Eco" ("" = apagado)
         "ollama_url": "http://localhost:11434",
+        # Gemini (Google, en internet): rápido y con capa gratis, pero con límite de pedidos por minuto y por día.
+        "gemini_api_key": "",               # o la variable de entorno GEMINI_API_KEY
+        "gemini_modelo": "gemini-3.5-flash-lite",
+        "gemini_por_minuto": 10,            # Eco espacia los pedidos para no pasarse del límite por minuto
+        "gemini_respaldo": True,            # sin cupo o sin internet: sigue con la IA de la laptop (Ollama)
+        # true = las preguntas que le haces a una reunión o clase ya grabada las responde Gemini (en segundos,
+        # leyendo la transcripción completa), aunque todo lo demás siga con Ollama.
+        "gemini_preguntas": False,
     },
     "telegram": {"token": "", "chat_id": ""},
     "notas": {
@@ -1320,6 +1328,83 @@ def _llamar_claude(sistema: str, usuario: str, json_mode: bool = True, max_token
     return "".join(getattr(b, "text", "") for b in msg.content)
 
 
+# ── Gemini (Google, en internet) ──
+# Responde en segundos, pero la capa gratis tiene límite de pedidos por minuto y por día. Eco espacia los
+# pedidos, y si se acaba el cupo o no hay internet sigue con la IA de la laptop (Ollama): no se pierde nada.
+_gemini = {"ultimo": 0.0, "pausa_hasta": 0.0}
+_gemini_lock = threading.Lock()
+
+
+def _gemini_clave() -> str:
+    return str(CFG["ia"].get("gemini_api_key") or os.environ.get("GEMINI_API_KEY") or "").strip()
+
+
+def _pedir_gemini(sistema: str, usuario: str, json_mode: bool, max_tokens: int | None) -> str:
+    ia = CFG["ia"]
+    clave = _gemini_clave()
+    if not clave:
+        raise RuntimeError("falta gemini_api_key en config.toml (README, «Elige la IA»)")
+    modelo = str(ia.get("gemini_modelo") or "gemini-3.5-flash-lite").strip()
+    config = {"temperature": 0.2, "maxOutputTokens": max_tokens or 2000}
+    if json_mode:
+        config["responseMimeType"] = "application/json"
+    pedido = {"systemInstruction": {"parts": [{"text": sistema}]},
+              "contents": [{"role": "user", "parts": [{"text": usuario}]}],
+              "generationConfig": config}
+    with _gemini_lock:  # no más de gemini_por_minuto pedidos por minuto
+        espera = _gemini["ultimo"] + 60 / max(1, int(ia.get("gemini_por_minuto") or 10)) - time.time()
+        if espera > 0:
+            time.sleep(espera)
+        _gemini["ultimo"] = time.time()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(modelo)}:generateContent"
+    req = urllib.request.Request(url, data=json.dumps(pedido).encode(),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": clave})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        d = json.load(r)
+    partes = ((d.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+    texto = "".join(p.get("text", "") for p in partes if not p.get("thought"))
+    if not texto.strip():
+        raise RuntimeError("Gemini respondió vacío")
+    return texto
+
+
+def _llamar_gemini(sistema: str, usuario: str, json_mode: bool = True, max_tokens: int | None = None,
+                   respaldo: bool | None = None) -> str:
+    if respaldo is None:
+        respaldo = CFG["ia"].get("gemini_respaldo", True)
+    try:
+        if time.time() < _gemini["pausa_hasta"]:
+            raise RuntimeError("se acabó el cupo gratis de Gemini por ahora")
+        for intento in range(2):
+            try:
+                return _pedir_gemini(sistema, usuario, json_mode, max_tokens)
+            except urllib.error.HTTPError as ex:
+                detalle = ex.read().decode("utf-8", "replace")
+                if ex.code != 429:
+                    m = re.search(r'"message":\s*"([^"]+)', detalle)
+                    raise RuntimeError(f"Gemini respondió {ex.code}: {m.group(1) if m else detalle[:200]}") from None
+                m = re.search(r'"retryDelay":\s*"(\d+)', detalle)
+                espera = int(m.group(1)) if m else 60
+                if intento or "PerDay" in detalle or espera > 90:
+                    # El cupo del día se renueva a medianoche de California; probamos otra vez en una hora.
+                    _gemini["pausa_hasta"] = time.time() + 3600
+                    raise RuntimeError("se acabó el cupo gratis de Gemini por ahora") from None
+                time.sleep(espera + 1)   # límite por minuto: espera lo que pide Google y otra vez
+        raise RuntimeError("Gemini no respondió")
+    except Exception as ex:
+        if not respaldo:
+            raise
+        log.warning("Gemini: %s. Sigo con la IA de la laptop.", ex)
+        return _llamar_ollama(sistema, usuario, json_mode, max_tokens)
+
+
+def _gemini_para_preguntas() -> bool:
+    """¿Las preguntas a una reunión las responde Gemini? (con proveedor gemini, o con gemini_preguntas)."""
+    ia = CFG["ia"]
+    quiere = str(ia.get("proveedor")).lower() == "gemini" or bool(ia.get("gemini_preguntas"))
+    return quiere and bool(_gemini_clave()) and time.time() >= _gemini["pausa_hasta"]
+
+
 _modelos_ollama = {"cuando": 0.0, "lista": None}
 
 
@@ -1434,7 +1519,7 @@ def _ceder_a_la_ia() -> None:
 
 def llamar_ia(sistema: str, usuario: str, json_mode: bool = True, max_tokens: int | None = None) -> str:
     proveedor = str(CFG["ia"].get("proveedor", "claude")).lower()
-    llamar = _llamar_ollama if proveedor == "ollama" else _llamar_claude
+    llamar = {"ollama": _llamar_ollama, "gemini": _llamar_gemini}.get(proveedor, _llamar_claude)
     with _ia_en_curso():
         return llamar(sistema, usuario, json_mode, max_tokens)
 
@@ -2459,7 +2544,7 @@ def leer_imagen(ruta: Path) -> str:
     datos, tipo = _imagen_para_ia(ruta)
     b64 = base64.b64encode(datos).decode()
     ia = CFG["ia"]
-    if str(ia.get("proveedor", "claude")).lower() == "ollama":
+    if str(ia.get("proveedor", "claude")).lower() in ("ollama", "gemini"):  # con Gemini, las fotos se leen en la laptop
         pedido = {
             "model": ia.get("ollama_vision") or "qwen2.5vl:3b", "stream": False,
             "options": {"temperature": 0.1, "num_ctx": int(ia.get("ollama_contexto") or 8192)},
@@ -3745,6 +3830,7 @@ CHAT_PALABRAS_TROZO = 120   # los mismos pedazos que "pregúntale a Eco": así s
 # Con Ollama en la CPU, cada palabra que la IA lee cuesta tiempo (medido en la laptop: unas 5 por segundo mientras
 # Whisper transcribe). Por eso a la IA local se le pasa lo justo: notas cortas + los pedazos que hablan de la pregunta.
 CHAT_ENTERA_MAX = 2500      # una transcripción así de corta va completa; una larga, solo los pedazos que importan
+CHAT_ENTERA_GEMINI = 200_000  # con Gemini va completa hasta este tamaño (unas 4-5 horas de reunión)
 CHAT_HISTORIAL = 2          # mensajes anteriores que recuerda (para "¿y eso cuándo?")
 _chat_activos: set[int] = set()   # respuestas en camino; un "pensando" que no está aquí quedó de antes de reiniciar
 _chat_lock = threading.Lock()     # una pregunta a la vez: en CPU, dos juntas tardan más que una tras otra
@@ -3876,10 +3962,11 @@ def _secciones_cronica(cronica: str | None) -> tuple[str, list[tuple[str, str]]]
     return puntos, temas
 
 
-def _chat_ficha(c, its) -> str:
+def _chat_ficha(c, its, ligera: bool | None = None) -> str:
     """Lo que siempre lee: de qué fue, el resumen, los puntos clave y lo que quedó por hacer. Con la IA local va
     corto (la crónica completa se busca aparte, solo el tema que importa)."""
-    ligera = _ia_ligera()
+    if ligera is None:
+        ligera = _ia_ligera()
     ini = datetime.fromisoformat(c["inicio"])
     tipo = TIPOS_SESION.get(c["origen"], "Reunión").lower()
     partes = [f"Título: {c['titulo']}",
@@ -3936,7 +4023,19 @@ def _cita(transcripcion: str, hora: str) -> str | None:
 
 
 def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None) -> tuple[str, list[dict]]:
-    """La respuesta a una pregunta sobre una reunión o clase, y de qué parte de la grabación salió."""
+    """La respuesta a una pregunta sobre una reunión o clase, y de qué parte de la grabación salió.
+    Con Gemini (gemini_preguntas) responde en segundos leyendo todo; si falla, la responde la IA de la laptop."""
+    if _gemini_para_preguntas():
+        try:
+            return _responder_en_reunion(cid, pregunta, antes_de, con_gemini=True)
+        except LookupError:
+            raise
+        except Exception as ex:
+            log.warning("Gemini no pudo responder la pregunta (%s); la responde la IA de la laptop.", ex)
+    return _responder_en_reunion(cid, pregunta, antes_de, con_gemini=False)
+
+
+def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gemini: bool) -> tuple[str, list[dict]]:
     with closing(db()) as con:
         c = con.execute("SELECT * FROM capturas WHERE id=?", (cid,)).fetchone()
         if not c:
@@ -3946,10 +4045,11 @@ def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None) -
             "SELECT rol, texto FROM chat_mensajes WHERE captura_id=? AND estado='listo' AND id<? ORDER BY id DESC LIMIT ?",
             (cid, (antes_de or 1 << 62) - 1, CHAT_HISTORIAL)).fetchall()[::-1]
     nombre = CFG["usuario"]["nombre"]
-    ligera = _ia_ligera()
+    ligera = _ia_ligera() and not con_gemini
     transcripcion = c["transcripcion"] or ""
-    ficha = _chat_ficha(c, its)
-    entera = transcripcion if len(transcripcion) <= (CHAT_ENTERA_MAX if ligera else 60000) else None
+    ficha = _chat_ficha(c, its, ligera)
+    tope = CHAT_ENTERA_GEMINI if con_gemini else CHAT_ENTERA_MAX if ligera else 60000
+    entera = transcripcion if len(transcripcion) <= tope else None
 
     # Una pregunta corta ("¿y cuándo?") se busca junto con la anterior.
     consulta = pregunta
@@ -3997,7 +4097,10 @@ def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None) -
             usuario += "(Esta grabación no guardó la transcripción: responde solo con las notas.)\n\n"
     usuario += f"Pregunta de {nombre}: {pregunta}"
 
-    crudo = llamar_ia(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=400)
+    if con_gemini:
+        crudo = _llamar_gemini(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=600, respaldo=False)
+    else:
+        crudo = llamar_ia(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=400)
     try:
         datos = _json_de(crudo)
         respuesta = str(datos.get("respuesta") or "").strip()
@@ -5070,6 +5173,11 @@ def revisar_salud(forzar: bool = False) -> None:
     _salud["ultimo"] = time.time()
     ia = CFG["ia"]
     usa_ollama = str(ia.get("proveedor")).lower() == "ollama"
+    alerta("gemini", (str(ia.get("proveedor")).lower() == "gemini" or bool(ia.get("gemini_preguntas")))
+           and not _gemini_clave(),
+           "🔴 <b>Elegiste Gemini pero falta su clave</b>\nPonla en <code>gemini_api_key</code> de config.toml "
+           "(README, «Elige la IA»). Mientras tanto Eco usa la IA de la laptop.",
+           resuelto="✅ Gemini ya tiene su clave.")
 
     # Ollama y sus modelos
     if usa_ollama or _modelo_embed():
@@ -5294,7 +5402,8 @@ def api_estado(es_local: bool) -> dict:
         "procesador": ESTADO.get("procesador"),   # "mitad" mientras usas la laptop, "todo" cuando la dejas sola
         "direccion_fija": f"{fija}:{puerto}" if fija else None,
         "direccion_wifi": f"{ip_local()}:{puerto}",
-        "ia": f"{ia['proveedor']} · {modelo_chat() if ia['proveedor'] == 'ollama' else ia['claude_modelo']}",
+        "ia": f"{ia['proveedor']} · " + {"ollama": modelo_chat, "gemini": lambda: ia["gemini_modelo"]}.get(
+            ia["proveedor"], lambda: ia["claude_modelo"])(),
         "whisper": estado_whisper(), "whisper_cargado": bool(_modelos),
         "telefono": estado_telefono(), "alertas": [{"clave": k, "texto": t} for k, t in ALERTAS.items()],
         "semantica": estado_semantica() if es_local else None,

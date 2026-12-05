@@ -35,6 +35,7 @@ lote = 4
 
 [ia]
 # "claude" (mejor calidad, necesita internet y una API key)
+# "gemini" (Google, rápido, tiene capa gratis con límite por minuto y por día; si se acaba, usa Ollama)
 # "ollama" (todo en tu laptop, gratis, más lento y menos fino)
 proveedor = "claude"
 claude_modelo = "claude-haiku-5-5"
@@ -47,6 +48,11 @@ ollama_contexto = 8192          # memoria de lectura del modelo; con crónicas l
 ollama_vision = "qwen2.5vl:3b"  # lee las fotos que le mandas al bot (ollama pull qwen2.5vl:3b)
 ollama_embed = "embeddinggemma" # entiende el significado al preguntarle a Eco (ollama pull embeddinggemma)
 ollama_url = "http://localhost:11434"
+gemini_api_key = ""             # de aistudio.google.com › Get API key (o la variable de entorno GEMINI_API_KEY)
+gemini_modelo = "gemini-3.5-flash-lite"
+gemini_por_minuto = 10          # Eco espacia los pedidos; bájalo si ves avisos de «límite por minuto»
+gemini_respaldo = true          # sin cupo o sin internet: sigue con Ollama (las fotos siempre se leen con Ollama)
+gemini_preguntas = false        # true = SOLO las preguntas a una reunión ya grabada van a Gemini (rápido); lo demás, con tu proveedor
 
 [telegram]
 # 1) Habla con @BotFather en Telegram → /newbot → copia el token aquí.
