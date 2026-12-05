@@ -35,7 +35,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          # Si falla, los errores salen como avisos en la página de la compilación (se ven sin iniciar sesión).
+          set -o pipefail
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee compilar.log; then
+            grep -E "^e: |error:|ERROR:|What went wrong" -A2 compilar.log | head -40 | while IFS= read -r linea; do echo "::error::$linea"; done
+            exit 1
+          fi
 
       - name: Datos de la versión (los lee la laptop)
         run: |
