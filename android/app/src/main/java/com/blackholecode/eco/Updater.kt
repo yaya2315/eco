@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.graphics.drawable.Icon
 import android.os.Build
 import org.json.JSONObject
 import java.io.File
@@ -17,12 +18,24 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Actualizaciones sin GitHub: tu laptop baja la versión nueva que compiló GitHub y se la
- * ofrece al teléfono. La app la baja de la laptop (con tu token), revisa que llegó entera
- * (sha256) y se la pasa al instalador de Android. Misma firma = se instala encima, sin perder nada.
+ * Actualizaciones: la versión nueva llega por dos caminos y gana la más nueva.
+ *  1. Directo de internet: la app mira la última versión publicada en GitHub (Releases, es público,
+ *     no hace falta ninguna clave). Así te llega aunque la laptop esté apagada o lejos.
+ *  2. De tu laptop: ella baja la versión que compiló GitHub y se la ofrece al teléfono (con tu token).
+ * Revisa que el archivo llegó entero (sha256) y se lo pasa al instalador de Android.
+ * Misma firma = se instala encima, sin perder nada.
  */
 object Updater {
-    class Info(val versionCode: Long, val versionName: String, val size: Long, val sha256: String)
+    /** [url] = de dónde bajarla en internet; null = de la laptop. */
+    class Info(val versionCode: Long, val versionName: String, val size: Long, val sha256: String, val url: String? = null) {
+        val origen: String get() = if (url != null) "de internet" else "de tu laptop"
+    }
+
+    /** Repositorio donde GitHub publica cada versión (Releases). */
+    private const val REPO = "yaya2315/eco"
+
+    /** Si sigues sin instalarla, te lo recuerda cada tantas horas. */
+    private const val RECORDAR_MS = 4 * 60 * 60_000L
 
     fun installedCode(ctx: Context): Long {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -55,24 +68,96 @@ object Updater {
         }
     }
 
-    /** Revisa y deja el resultado en EcoState.update (solo si es más nueva que la instalada). */
+    /**
+     * Última versión publicada en GitHub (Releases). La etiqueta es «v1.3.N» y el número interno
+     * es 100 + N, igual que en .github/workflows/apk.yml. null = no hay o no hay internet.
+     */
+    fun checkGithub(): Info? {
+        var c: HttpURLConnection? = null
+        return try {
+            c = (URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 10000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "Eco-app")
+            }
+            if (c.responseCode != 200) return null
+            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            if (j.optBoolean("draft") || j.optBoolean("prerelease")) return null
+            val nombre = j.optString("tag_name").removePrefix("v")
+            val n = Regex("""(\d+)$""").find(nombre)?.groupValues?.get(1)?.toLongOrNull() ?: return null
+            val assets = j.optJSONArray("assets") ?: return null
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (!a.optString("name").endsWith(".apk", ignoreCase = true)) continue
+                val url = a.optString("browser_download_url").takeIf { it.startsWith("https://") } ?: continue
+                val sha = a.optString("digest").removePrefix("sha256:").takeIf { it.length == 64 } ?: ""
+                return Info(100 + n, nombre, a.optLong("size"), sha, url)
+            }
+            null
+        } catch (_: Exception) {
+            null
+        } finally {
+            c?.disconnect()
+        }
+    }
+
+    /**
+     * Pregunta a la laptop y a internet, y deja en EcoState.update la más nueva (solo si es más nueva
+     * que la instalada). Si las dos tienen la misma, prefiere la laptop (está en tu casa, baja más rápido).
+     */
     fun refresh(ctx: Context, server: String, token: String): Info? {
-        if (server.isBlank()) return null
-        val info = check(server, token)
-        EcoState.update = if (info != null && info.versionCode > installedCode(ctx)) info else null
+        val laptop = if (server.isNotBlank()) check(server, token) else null
+        val nube = checkGithub()
+        val mejor = listOfNotNull(laptop, nube)
+            .maxWithOrNull(compareBy<Info>({ it.versionCode }, { if (it.url == null) 1 else 0 }))
+        // Si no se pudo preguntar a nadie (sin internet), no borramos lo que ya sabíamos.
+        if (laptop == null && nube == null) return EcoState.update?.takeIf { it.versionCode > installedCode(ctx) }
+        EcoState.update = mejor?.takeIf { it.versionCode > installedCode(ctx) }
         return EcoState.update
     }
 
+    /** Te avisa con una notificación: enseguida al ver una versión nueva, y de nuevo cada 4 h si no la instalas. */
+    fun avisar(ctx: Context, info: Info) {
+        val p = Prefs(ctx)
+        val ahora = System.currentTimeMillis()
+        if (info.versionCode <= p.avisoVersion && ahora - p.avisoVersionMs < RECORDAR_MS) return
+        p.avisoVersion = info.versionCode
+        p.avisoVersionMs = ahora
+        EcoService.createChannels(ctx)
+        val intent = Intent(ctx, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_ACTUALIZAR, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(ctx, 7, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, EcoService.CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_eco)
+            .setColor(0xFFE2343B.toInt())
+            .setContentTitle("Hay una versión nueva de Eco: ${info.versionName}")
+            .setContentText("Toca para instalarla. No pierdes tus ajustes ni lo pendiente.")
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null as Icon?, "Actualizar", open).build())
+            .setAutoCancel(true)
+            .build()
+        try {
+            ctx.getSystemService(NotificationManager::class.java).notify(EcoService.NOTIF_UPDATE, n)
+        } catch (_: Exception) {
+            // Sin permiso de notificaciones: igual sale la tarjeta «Actualizar» al abrir Eco.
+        }
+    }
+
     fun download(ctx: Context, server: String, token: String, info: Info, progress: (Int) -> Unit): File {
-        val base = Net.baseUrl(server) ?: throw IOException("Falta la dirección de tu laptop")
+        val desde = info.url ?: (Net.baseUrl(server)?.let { "$it/app/eco.apk" }
+            ?: throw IOException("Falta la dirección de tu laptop"))
         val dest = File(ctx.cacheDir, "eco-actualizacion.apk")
-        val c = (URL("$base/app/eco.apk").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5000
+        val c = (URL(desde).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
             readTimeout = 30000
-            setRequestProperty("X-Eco-Token", token)
+            if (info.url == null) setRequestProperty("X-Eco-Token", token) else setRequestProperty("User-Agent", "Eco-app")
         }
         try {
-            if (c.responseCode != 200) throw IOException("La laptop respondió con error ${c.responseCode}")
+            if (c.responseCode != 200) {
+                throw IOException((if (info.url == null) "La laptop" else "GitHub") + " respondió con error ${c.responseCode}")
+            }
             val total = c.contentLengthLong.takeIf { it > 0 } ?: info.size
             val md = MessageDigest.getInstance("SHA-256")
             var done = 0L
@@ -178,6 +263,9 @@ class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         context.cacheDir.listFiles()?.filter { it.name.endsWith(".apk") }?.forEach { it.delete() }
+        context.getSystemService(NotificationManager::class.java).cancel(EcoService.NOTIF_UPDATE)
+        EcoState.update = null
+        ActualizacionJob.programar(context)
         EcoWidget.refresh(context)
         if (!Prefs(context).activo) return
         EcoService.createChannels(context)

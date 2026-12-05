@@ -1666,7 +1666,7 @@ function pintarEstado(e) {
       dd = a.version ? `Versión ${esc(a.version)} lista · la baja el Eco principal de esta laptop`
         : "La baja el Eco principal de esta laptop cuando tenga su token de GitHub";
     } else if (!a.token) {
-      dd = `Para que el teléfono se actualice solo, pega aquí un token de GitHub (README, sección 11).
+      dd = `El teléfono ya se actualiza solo desde internet. Opcional: pega un token de GitHub para que también la baje esta laptop (README, sección 11).
         <form class="mini-form" id="github-form"><label class="oculto" for="github-token">Token de GitHub</label>
         <input class="control" id="github-token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
         <button class="copiar" type="submit">Guardar</button></form><span class="no" id="github-error" hidden></span>`;

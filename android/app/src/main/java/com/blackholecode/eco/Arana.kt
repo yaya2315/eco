@@ -10,8 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.LayerDrawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -162,39 +160,6 @@ internal object Telarana {
         rayos(ruta, cx, cy, 0f, r, n, giro)
         for (f in anillos) anillo(ruta, cx, cy, r * f, n, giro = giro)
     }
-
-    /** Un cuarto de telaraña que sale de la esquina de arriba a la derecha (para las tarjetas). */
-    fun esquina(ruta: Path, cx: Float, cy: Float, r: Float) {
-        val n = 5
-        for (i in 0 until n) {
-            val a = PI / 2 + (PI / 2) * i / (n - 1)
-            ruta.moveTo(cx, cy)
-            ruta.lineTo(cx + r * cos(a).toFloat(), cy + r * sin(a).toFloat())
-        }
-        for (f in floatArrayOf(0.28f, 0.52f, 0.76f, 0.98f)) {
-            val rr = r * f
-            for (i in 0 until n) {
-                val a = PI / 2 + (PI / 2) * i / (n - 1)
-                val x = cx + rr * cos(a).toFloat()
-                val y = cy + rr * sin(a).toFloat()
-                if (i == 0) {
-                    ruta.moveTo(x, y)
-                } else {
-                    val m = PI / 2 + (PI / 2) * (i - 0.5) / (n - 1)
-                    ruta.quadTo(cx + rr * 0.86f * cos(m).toFloat(), cy + rr * 0.86f * sin(m).toFloat(), x, y)
-                }
-            }
-        }
-    }
-
-    /** Pone una telaraña tenue en la esquina de arriba a la derecha de un fondo de tarjeta. */
-    fun enEsquina(c: Context, fondo: Drawable, lado: Int = 76): Drawable {
-        val px = Fin.dp(c, lado)
-        return LayerDrawable(arrayOf<Drawable>(fondo, EsquinaDrawable(Fin.dp(c, 3).toFloat(), c.resources.displayMetrics.density))).apply {
-            setLayerGravity(1, Gravity.TOP or Gravity.END)
-            setLayerSize(1, px, px)
-        }
-    }
 }
 
 /** Una telaraña redonda que llena su caja (va sobre el botón rojo o girando detrás de él). */
@@ -213,30 +178,6 @@ internal class TelaranaDrawable(color: Int, private val grosor: Float, private v
         pincel.strokeWidth = grosor
         ruta.reset()
         Telarana.completa(ruta, b.exactCenterX(), b.exactCenterY(), r - grosor, n, floatArrayOf(0.22f, 0.42f, 0.62f, 0.82f, 0.99f))
-        canvas.drawPath(ruta, pincel)
-    }
-
-    override fun setAlpha(alpha: Int) { pincel.alpha = alpha; invalidateSelf() }
-    override fun setColorFilter(colorFilter: ColorFilter?) { pincel.colorFilter = colorFilter; invalidateSelf() }
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-}
-
-/** El cuarto de telaraña de las tarjetas. */
-private class EsquinaDrawable(private val margen: Float, private val densidad: Float) : Drawable() {
-    private val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        color = 0x1AFFFFFF
-    }
-    private val ruta = Path()
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        if (b.width() <= 0) return
-        pincel.strokeWidth = 0.9f * densidad
-        ruta.reset()
-        Telarana.esquina(ruta, b.right - margen, b.top + margen, b.width() - margen)
         canvas.drawPath(ruta, pincel)
     }
 

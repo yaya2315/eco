@@ -86,6 +86,11 @@ class Prefs(context: Context) {
         get() = sp.getLong(K_AVISO, 0L)
         set(value) = sp.edit().putLong(K_AVISO, value).apply()
 
+    /** Cuándo fue ese último aviso (para recordártelo si no la instalas). */
+    var avisoVersionMs: Long
+        get() = sp.getLong(K_AVISO_MS, 0L)
+        set(value) = sp.edit().putLong(K_AVISO_MS, value).apply()
+
     /** Reuniones que terminaste de grabar y que la laptop todavía puede estar contando ("clave|desde_ms"). */
     var reunionesEsperando: Set<String>
         get() = sp.getStringSet(K_REUNIONES, emptySet()) ?: emptySet()
@@ -103,6 +108,7 @@ class Prefs(context: Context) {
         private const val K_AFTER = "after_sec"
         private const val K_ACTIVO = "activo"
         private const val K_AVISO = "aviso_version"
+        private const val K_AVISO_MS = "aviso_version_ms"
         private const val K_DOBLE_VOLUMEN = "doble_volumen"
         private const val K_PRESTADO = "volumen_prestado"
         private const val K_CONTACTOS = "contactos_emergencia"

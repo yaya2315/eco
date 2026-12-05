@@ -433,7 +433,7 @@ class ReunionesActivity : Activity() {
 
     private fun tarjeta() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = Telarana.enEsquina(this@ReunionesActivity, rounded(C_SURFACE, 20, C_BORDER))
+        background = rounded(C_SURFACE, 20, C_BORDER)
         setPadding(dp(18), dp(16), dp(18), dp(16))
     }
 

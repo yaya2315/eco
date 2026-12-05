@@ -219,12 +219,12 @@ class FinanzasActivity : Activity() {
 
         cabecera = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Telarana.enEsquina(this@FinanzasActivity, GradientDrawable(
+            background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A0D10.toInt(), C_SURFACE)
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), 0xFF3A1A1D.toInt())
-            }, 110)
+            }
             setPadding(dp(8), dp(8), dp(8), 0)
         }
         col.addView(cabecera, lp(top = 16))
@@ -1218,7 +1218,7 @@ class FinanzasActivity : Activity() {
         val fila = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = Telarana.enEsquina(this@FinanzasActivity, rounded(C_SURFACE, 20, if (pasado) 0xFF5A1E22.toInt() else C_BORDER), 64)
+            background = rounded(C_SURFACE, 20, if (pasado) 0xFF5A1E22.toInt() else C_BORDER)
             setPadding(dp(12), dp(12), dp(16), dp(12))
             isFocusable = true
         }
@@ -1306,12 +1306,12 @@ class FinanzasActivity : Activity() {
         raiz.post { if (!isFinishing) SentidoAracnido.lanzar(raiz, raiz.width / 2f, dp(150).toFloat()) }
         val aviso = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Telarana.enEsquina(this@FinanzasActivity, GradientDrawable(
+            background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A0E12.toInt(), C_SURFACE)
             ).apply {
                 cornerRadius = dp(18).toFloat()
                 setStroke(dp(1), C_REC)
-            }, 56)
+            }
             setPadding(dp(16), dp(12), dp(16), dp(14))
             elevation = dp(12).toFloat()
             isClickable = true
@@ -1918,7 +1918,7 @@ class FinanzasActivity : Activity() {
 
     private fun tarjeta() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = Telarana.enEsquina(this@FinanzasActivity, rounded(C_SURFACE, 20, C_BORDER))
+        background = rounded(C_SURFACE, 20, C_BORDER)
         setPadding(dp(16), dp(12), dp(16), dp(16))
     }
 

@@ -177,6 +177,7 @@ class MainActivity : Activity() {
         autostartPending = intent?.getBooleanExtra(EXTRA_AUTOSTART, false) == true
         installWhenFound = intent?.getBooleanExtra(EXTRA_ACTUALIZAR, false) == true
         ensurePermissions()
+        ActualizacionJob.programar(this)   // revisa versiones nuevas cada 15 min, aunque Eco no esté escuchando
         // Solo la primera vez: si Android recrea la pantalla (al girarla), no volvemos a preguntar.
         if (savedInstanceState == null) intent?.data?.let { applyPairing(it.toString(), fromScanner = false) }
     }
@@ -507,16 +508,16 @@ class MainActivity : Activity() {
         val status = EcoState.updateStatus
         updateCard.visibility = if (info != null || (EcoState.updating && status != null)) View.VISIBLE else View.GONE
         if (info != null) updateTitle.text = "Eco ${info.versionName} está lista"
-        updateStatus.text = status ?: "La bajas de tu laptop y se instala encima: no pierdes tus ajustes ni lo pendiente."
+        updateStatus.text = status ?: "La bajas ${info?.origen ?: "de tu laptop"} y se instala encima: no pierdes tus ajustes ni lo pendiente."
         updateButton.isEnabled = !EcoState.updating
         updateButton.alpha = if (EcoState.updating) 0.5f else 1f
         updateButton.text = if (EcoState.updating) "Actualizando…" else "Actualizar"
     }
 
-    /** Pregunta a la laptop (como mucho una vez por minuto) si tiene una versión nueva. */
+    /** Pregunta a internet y a la laptop (como mucho una vez por minuto) si hay una versión nueva. */
     private fun checkUpdate() {
         val now = System.currentTimeMillis()
-        if (now - lastUpdateCheck < 60_000 || prefs.server.isBlank() || EcoState.updating) return
+        if (now - lastUpdateCheck < 60_000 || EcoState.updating) return
         lastUpdateCheck = now
         val server = prefs.server
         val token = prefs.token
@@ -559,20 +560,20 @@ class MainActivity : Activity() {
     private fun startUpdate() {
         val info = EcoState.update ?: return
         EcoState.updating = true
-        EcoState.updateStatus = "Bajando la versión ${info.versionName} de tu laptop…"
+        EcoState.updateStatus = "Bajando la versión ${info.versionName} ${info.origen}…"
         render()
         val server = prefs.server
         val token = prefs.token
         Thread {
             try {
                 val apk = Updater.download(this, server, token, info) { pct ->
-                    if (pct >= 0) EcoState.updateStatus = "Bajando de tu laptop… $pct %"
+                    if (pct >= 0) EcoState.updateStatus = "Bajando ${info.origen}… $pct %"
                 }
                 EcoState.updateStatus = "Abriendo el instalador…"
                 Updater.install(this, apk)
             } catch (e: Exception) {
                 EcoState.updating = false
-                EcoState.updateStatus = "No se pudo: ${e.message ?: "revisa que la laptop esté al alcance"}"
+                EcoState.updateStatus = "No se pudo: ${e.message ?: "revisa tu internet"}"
             }
             runOnUiThread { render() }
         }.start()
@@ -1767,7 +1768,7 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = Telarana.enEsquina(this@MainActivity, rounded(C_SURFACE, 20, C_BORDER))
+        background = rounded(C_SURFACE, 20, C_BORDER)
         setPadding(dp(18), dp(18), dp(18), dp(18))
     }
 

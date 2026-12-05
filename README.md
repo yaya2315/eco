@@ -265,11 +265,20 @@ A partir de ahí:
 
 > **Si el colegio lo bloquea**, Google dice que tu institución no permite la app, o el panel dice que el colegio no deja leer Classroom. Eso lo decide el administrador del colegio. Puedes conectar tu **Gmail personal** para tener al menos el calendario.
 
-### 11. La app se actualiza sola desde la laptop
+### 11. La app se actualiza sola
 
-Cada vez que GitHub compila una versión nueva de la app, la laptop la baja sola y el teléfono te ofrece **Actualizar**. No tienes que entrar a GitHub ni pasar el APK a mano.
+Cada vez que GitHub compila una versión nueva de la app, **el teléfono te avisa solo** con una notificación: *«Hay una versión nueva de Eco»*. La toca y la instalas encima, sin perder nada. No tienes que entrar a GitHub ni pasar el APK a mano.
 
-**Una sola vez, un permiso de GitHub de solo lectura:**
+**Así funciona:**
+
+1. Haces `git push` con cambios en la app. Actions la compila (unos 4 minutos) y la publica en *Releases*.
+2. El teléfono revisa cada 15 minutos, aunque Eco no esté escuchando (y también cada vez que abres Eco). La baja **directo de internet**: no hace falta que la laptop esté prendida ni cerca.
+3. Toca el aviso (o abre Eco) › **Actualizar**. La primera vez Android pide permitir *«instalar desde esta fuente»*: actívalo y vuelve.
+4. Confirma **Actualizar**. Si Eco estaba escuchando, te deja un aviso para volver a encenderlo con un toque.
+
+Si no la instalas, te lo recuerda cada 4 horas.
+
+**Opcional: que también la baje la laptop.** Si la laptop tiene la versión nueva, el teléfono la prefiere (está en tu casa, baja más rápido) y la laptop te avisa por Telegram. Para eso necesita un permiso de GitHub de solo lectura, una sola vez:
 
 1. En github.com, toca tu foto › **Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token**.
 2. Llénalo así:
@@ -277,18 +286,11 @@ Cada vez que GitHub compila una versión nueva de la app, la laptop la baja sola
    - **Repository access › Only select repositories** → `eco`;
    - **Permissions › Repository permissions › Actions: Read-only**.
 3. **Generate token** y cópialo (empieza con `github_pat_`).
-4. En el panel de la laptop, en **Eco en esta laptop › App del teléfono**, pégalo y toca **Guardar**.
+4. En el panel de la laptop, en **Eco en esta laptop › App del teléfono**, pégalo y toca **Guardar**. La laptop revisa cada 10 minutos.
 
-**Así funciona:**
+> Esta versión de la app es la primera que se revisa sola en internet: si tu teléfono tiene una más vieja, actualízala una última vez como antes. Las siguientes llegan solas.
 
-1. Haces `git push` con cambios en la app. Actions la compila (unos 4 minutos).
-2. En menos de media hora la laptop la baja y te avisa por Telegram.
-3. En el teléfono, abre Eco (o toca el aviso) › **Actualizar**. La primera vez Android pide permitir *«instalar desde esta fuente»*: actívalo y vuelve.
-4. Confirma **Actualizar**. Si Eco estaba escuchando, te deja un aviso para volver a encenderlo con un toque.
-
-> Esta versión de la app es la que trae el botón **Actualizar**: instálala a mano una última vez, como siempre (paso 2 y 3). Las siguientes llegan solas.
-
-**Si el teléfono no ve la laptop** (otra red, Tailscale apagado), bájala directo de GitHub: en el teléfono abre `github.com/yaya2315/eco/releases/latest`, toca **Eco-1.3.N.apk** e instálala encima. No pierdes tus ajustes ni tus contactos. Cada versión que compila Actions aparece ahí sola.
+**A mano, si algo falla:** en el teléfono abre `github.com/yaya2315/eco/releases/latest`, toca **Eco-1.3.N.apk** e instálala encima. No pierdes tus ajustes ni tus contactos.
 
 ---
 

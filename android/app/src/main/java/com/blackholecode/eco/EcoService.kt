@@ -72,13 +72,13 @@ class EcoService : Service() {
         const val CH_ALERTS = "eco_avisos"
         private const val NOTIF_ID = 7
         private const val NOTIF_STOPPED = 8
-        private const val NOTIF_UPDATE = 9
+        const val NOTIF_UPDATE = 9
         private const val NOTIF_REUNION = 2000   // + id de la reunión: una notificación por cada una
         private const val REUNION_ESPERA_MAX_MS = 12 * 60 * 60_000L  // tras 12 h dejamos de esperar su crónica
         const val NOTIF_UPDATED = 10
         private const val UPLOAD_EVERY_MS = 120_000L
-        /** Cada cuántas vueltas de subida (de 2 min) se pregunta a la laptop si hay app nueva: 3 h. */
-        private const val UPDATE_EVERY_ROUNDS = 90
+        /** Cada cuántas vueltas de subida (de 2 min) se pregunta si hay app nueva: 16 min. */
+        private const val UPDATE_EVERY_ROUNDS = 8
         /** Cada cuántas vueltas se avisa a la laptop "sigo vivo": 10 min. */
         private const val LATIDO_EVERY_ROUNDS = 5
         private const val ALERTA_RAPIDA_MS = 20_000L
@@ -958,24 +958,10 @@ class EcoService : Service() {
         Net.latido(prefs.server, prefs.token, json.toString())
     }
 
-    /** ¿Tu laptop tiene una versión nueva de Eco? Avisa una sola vez por versión. */
+    /** ¿Hay una versión nueva de Eco (en internet o en tu laptop)? Te avisa con una notificación. */
     private fun checkForUpdate() {
         val info = Updater.refresh(this, prefs.server, prefs.token) ?: return
-        if (info.versionCode <= prefs.avisoVersion) return
-        prefs.avisoVersion = info.versionCode
-        val intent = Intent(this, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_ACTUALIZAR, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val open = PendingIntent.getActivity(this, 7, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(this, CH_ALERTS)
-            .setSmallIcon(R.drawable.ic_eco)
-            .setColor(ACCENT)
-            .setContentTitle("Hay una versión nueva de Eco")
-            .setContentText("Versión ${info.versionName}. Toca para instalarla (no pierdes tus ajustes).")
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(NOTIF_UPDATE, n)
+        Updater.avisar(this, info)
     }
 
     private fun uploadOnce() {

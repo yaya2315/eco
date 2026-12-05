@@ -1,8 +1,9 @@
 name: Construir APK de Eco
 
 # Se ejecuta cada vez que haces push con cambios en la app, o a mano desde la pestaña Actions.
-# La laptop baja este APK sola y se lo ofrece al teléfono (sección 11 del README).
-# Además queda en "Releases" del repositorio, para bajarlo directo desde el teléfono.
+# Queda en "Releases" del repositorio: la app del teléfono revisa ahí cada 15 min y te avisa sola
+# (lee la etiqueta v1.3.N y calcula su número como 100 + N: si cambias la numeración, cambia también Updater.kt).
+# La laptop también puede bajarlo y ofrecérselo al teléfono (sección 11 del README).
 on:
   push:
     paths:

@@ -4995,7 +4995,7 @@ def actualizaciones_hilo() -> None:
     time.sleep(20)
     _app_evento.set()
     while True:
-        _app_evento.wait(timeout=30 * 60)
+        _app_evento.wait(timeout=10 * 60)  # cada 10 min: la versión nueva llega pronto
         _app_evento.clear()
         try:
             revisar_app()
