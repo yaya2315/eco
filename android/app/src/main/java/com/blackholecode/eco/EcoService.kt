@@ -941,7 +941,8 @@ class EcoService : Service() {
         if (prefs.server.isBlank()) return
         val finanzas = getSharedPreferences(Fin.LOCAL, Context.MODE_PRIVATE)
         if (FinLocal.pendientes(finanzas) == 0 && ronda % LATIDO_EVERY_ROUNDS != 0) return
-        FinLocal.sincronizar(this, finanzas, prefs.server, prefs.token)
+        val r = FinLocal.sincronizar(this, finanzas, prefs.server, prefs.token)
+        if (r.cambio) FinWidget.refresh(this)   // si bajó algo nuevo (anotado en la laptop), el widget lo muestra
     }
 
     /** "Sigo vivo": si deja de llegar, la laptop te avisa por Telegram. */

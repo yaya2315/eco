@@ -358,16 +358,16 @@ Eco también lleva tu dinero. No se conecta a ningún banco ni pide contraseñas
 
 **Dónde está**
 
-- **Panel de la laptop:** arriba, junto al nombre, cambia de **Memoria** a **Finanzas** (o toca la tecla `G` para anotar un gasto). Todo cabe en la pantalla sin deslizar: a la izquierda anotas, al centro están los números, la dona y las barras, y debajo una tarjeta con pestañas (Presupuestos, Metas, Pagos fijos, Consejos); a la derecha, los movimientos. Para abrirlo directo: `http://localhost:8765/#finanzas`.
-- **Teléfono:** arriba de la app eliges **Eco** o **Finanzas** (igual que en el panel). En Finanzas: las pestañas *Gastos* e *Ingresos*, la dona del día, semana, mes o año con cada categoría debajo, el botón **+** para anotar y un menú lateral (☰) con Movimientos, Gráficos, Presupuestos, Metas de ahorro, Pagos de cada mes y Cuentas.
+- **Panel de la laptop:** arriba, junto al nombre, cambia de **Memoria** a **Finanzas** (o toca la tecla `G` para anotar un gasto). Todo cabe en la pantalla sin deslizar: a la izquierda anotas, al centro están los números, la dona y la gráfica de líneas (pasa el mouse para ver cada día, semana o mes), y debajo una tarjeta con pestañas (Presupuestos, Metas, Pagos fijos, Consejos); a la derecha, los movimientos. Para abrirlo directo: `http://localhost:8765/#finanzas`.
+- **Teléfono:** arriba de la app eliges **Eco** o **Finanzas** (igual que en el panel). En Finanzas: las pestañas *Gastos* e *Ingresos*, la dona del día, semana, mes o año con cada categoría debajo, el botón **+** para anotar, el **micrófono** para dictar y un menú lateral (☰) con Movimientos, Gráficos, Presupuestos, Metas de ahorro, Pagos de cada mes y Cuentas.
 - **Telegram y voz:** escríbele o dile a Eco lo que pasó (abajo están los ejemplos).
 
 **Qué tiene**
 
 - **Cuentas separadas:** empiezas con *Personal* y *Empresa* (puedes cambiarles el nombre o agregar más, por ejemplo *Black Hole Code*). Una cuenta solo separa lo que anotas.
 - **Día, semana, mes y año:** los mismos números para el periodo que elijas, con flechas para ir hacia atrás.
-- **Números grandes:** lo que entró, lo que salió, lo que apartaste y **lo que te queda**: lo que de verdad tienes en esa cuenta. Si el periodo no empezó en cero (por ejemplo, en el mes, si el sueldo cayó el mes pasado), debajo sale cuánto subió o bajó en ese periodo. Si alguna vez no cuadra con lo que tienes en la mano, anota un gasto o ingreso «Ajuste» por la diferencia.
-- **Gráficos:** una dona con tus gastos por categoría y barras con los últimos 7 días, 6 semanas, 6 meses o los 12 meses del año.
+- **Números grandes:** lo que entró, lo que salió, lo que apartaste y **lo que te queda**: lo que de verdad tienes en esa cuenta. Si el periodo no empezó en cero (por ejemplo, en el mes, si el sueldo cayó el mes pasado), debajo sale cuánto subió o bajó en ese periodo. Si alguna vez no cuadra con lo que tienes en la mano, usa **Ajustar saldo** (en el panel, junto a las cuentas; en la app, en Cuentas o al tocar el saldo): escribes cuánto tienes de verdad y Eco guarda la diferencia como un ajuste, que no cuenta como gasto ni como ingreso.
+- **Gráficos:** una dona con tus gastos por categoría y una gráfica de líneas curvas con los últimos 7 días, 6 semanas, 6 meses o los 12 meses del año (en rojo lo que salió; punteado, lo que entró). Cada categoría tiene su propio símbolo, igual en el panel y en la app.
 - **Categorías:** comida y súper, comer fuera, transporte, educación, salud, trabajo y herramientas, tecnología, suscripciones, casa y servicios, ropa y cuidado, ocio, regalos y familia, saldo y recargas, deudas, publicidad, impuestos y otros. Para ingresos: clientes y proyectos, sueldo, mesada y familia, ventas, regalos, reembolsos y otros. Las que más usas salen primero.
 - **Movimientos:** la lista de todo lo anotado. Si te equivocaste, puedes **editarlos** o borrarlos, tanto en el panel como en el teléfono: en la app toca el movimiento y elige *Editar* (se abre la misma pantalla de añadir con sus datos puestos: cambia el monto, gasto/ingreso, la categoría, la fecha, la cuenta o el comentario y toca *Guardar cambios*). Lo apartado para una meta no se edita: se borra y se aparta de nuevo.
 
@@ -378,6 +378,8 @@ Eco también lleva tu dinero. No se conecta a ningún banco ni pide contraseñas
 | Panel o app | Elige *Gasto* o *Ingreso*, escribe el monto, toca la categoría y **Añadir**. |
 | Telegram | Escribe `gasté 3.50 en almuerzo`, `pagué 25 de internet`, `me pagaron 150 por el logo`. También `/gasto 3.50 almuerzo` e `/ingreso 150 logo`. |
 | Voz | «**Eco, anota que gasté cinco dólares en pupusas**». También sirve una nota de voz por Telegram. |
+| Micrófono de la app | En Finanzas toca el **micrófono** (junto al **+**) y di «gasté 3 dólares en pupusas». Eco te muestra lo que entendió (*$3.00 · Comer fuera · Pupusas*) y eliges **Guardar**, **Corregir** o **Cancelar**. Lo entiende la laptop; si no está al alcance, lo entiende el teléfono solo. |
+| Widget | Mantén presionada la pantalla de inicio › **Widgets** › **Eco Finanzas**. Muestra **cuánto te queda este mes** y **cuánto puedes gastar por día**; el **+** abre directo la pantalla para anotar y el micrófono abre Finanzas ya escuchando. |
 
 Eco reconoce la categoría por las palabras (almuerzo → Comer fuera, bus → Transporte) y te contesta con lo que anotó. Si se equivocó, `/deshacer` borra lo último. Lo de clientes y publicidad va a tu cuenta de empresa; lo demás, a la cuenta que elijas con `/cuenta personal` o `/cuenta empresa` (o di «…de la empresa» en la frase).
 
@@ -399,10 +401,11 @@ La primera vez que el teléfono se conecta baja todo; después solo baja cuando 
 **La ayuda para ahorrar**
 
 1. **Metas de ahorro:** dile a Eco para qué ahorras, cuánto y (si quieres) para cuándo. Calcula **cuánto apartar cada semana**. Con *Apartar dinero* (o `ahorré 10` por Telegram) ese dinero sale de «Te queda» y se suma a la meta.
-2. **Presupuestos:** un tope por mes para una categoría. Eco te avisa por Telegram al llegar al **80 %** y cuando te pasas.
+2. **Presupuestos:** un tope por mes para una categoría. Eco te avisa por Telegram al llegar al **80 %** y cuando te pasas. En la app se activa el **sentido arácnido**: el teléfono vibra con su patrón (tic, tic, tiiic), la pantalla late en rojo y arriba sale el aviso; el símbolo de esa categoría se pone rojo. También salta si hoy ya gastaste más de lo que puedes por día. Cada aviso suena una sola vez.
 3. **Cuánto puedes gastar por día:** con lo que te queda del mes, menos tus pagos fijos, entre los días que faltan.
-4. **Sugerencia al cobrar:** cada vez que anotas un ingreso te propone apartar una parte (20 % si no lo cambias).
-5. **Pagos de cada mes:** internet, colegiatura, suscripciones… Te avisa **un día antes** y el mismo día; cuando lo pagues, `/pagado 3` (o el botón *Ya lo pagué*) lo anota.
+4. **Tu racha:** los días seguidos sin pasarte de ese monto por día. Se dibuja como una telaraña que gana un anillo cada día (en la app, debajo de la dona; en el panel, junto a los consejos). Si hoy te pasas, se pone roja y mañana empiezas otra.
+5. **Sugerencia al cobrar:** cada vez que anotas un ingreso te propone apartar una parte (20 % si no lo cambias).
+6. **Pagos de cada mes:** internet, colegiatura, suscripciones… Te avisa **un día antes** y el mismo día; cuando lo pagues, `/pagado 3` (o el botón *Ya lo pagué*) lo anota.
 
 **Lo que Eco te manda por Telegram**
 

@@ -115,7 +115,10 @@ internal object Simbolos {
         "mesada" to listOf("O15.6 6.6 3", "M2.6 13.4 L6.4 13.4 Q8 12 10.4 12 L13.8 12 Q15.4 12 15.4 13.4 Q15.4 14.8 13.8 14.8 L10.4 14.8", "M6.4 19.6 L13.4 19.6 Q15.4 19.6 17.4 17.9 L20.9 14.7 Q20.5 13.1 18.9 13.7 L15.2 15.6", "M2.6 13.4 L2.6 19.6 L6.4 19.6 L6.4 13.4"),
         "ventas" to listOf("M5 8 L19 8 L18 21 L6 21 Z", "M9 10.6 L9 6.6 Q9 3.6 12 3.6 Q15 3.6 15 6.6 L15 10.6"),
         "reembolso" to listOf("M19 12 Q19 5 12 5 Q7.6 5 5.6 8.6", "M5 5.2 L5.6 8.6 L9 8", "M5 12 Q5 19 12 19 Q16.4 19 18.4 15.4", "M19 18.8 L18.4 15.4 L15 16"),
+        "ajuste" to listOf("M4 7 L6.6 7", "M11.4 7 L20 7", "O9 7 2.4", "M4 17 L12.6 17", "M17.4 17 L20 17", "O15 17 2.4", "M4 12 L20 12"),
         "otros_ingresos" to listOf("M12 3 Q13 11 21 12 Q13 13 12 21 Q11 13 3 12 Q11 11 12 3 Z", "M18.6 3.4 L18.6 6.8", "M16.9 5.1 L20.3 5.1"),
+        // El micrófono para dictar un gasto (no es categoría; lo usa el botón de voz de Finanzas).
+        "microfono" to listOf("M9 5.5 Q9 2.5 12 2.5 Q15 2.5 15 5.5 L15 10.5 Q15 13.5 12 13.5 Q9 13.5 9 10.5 Z", "M5.5 10.5 Q5.5 17.2 12 17.2 Q18.5 17.2 18.5 10.5", "M12 17.2 L12 21", "M8.5 21 L15.5 21"),
     )
     val ARANA: List<String> = listOf("O12 7.3 1.5", "M12 9.5 Q14.3 10.3 14.3 13.6 Q14.3 17.7 12 19.8 Q9.7 17.7 9.7 13.6 Q9.7 10.3 12 9.5 Z", "M10.6 10.4 L6.9 6.3 L5.8 1.4", "M10.1 11.9 L4.6 9.5 L1.5 5.6", "M10 13.6 L4.4 14.7 L1.4 19.2", "M10.5 15.7 L7.1 19.5 L6.3 23.2", "M13.4 10.4 L17.1 6.3 L18.2 1.4", "M13.9 11.9 L19.4 9.5 L22.5 5.6", "M14 13.6 L19.6 14.7 L22.6 19.2", "M13.5 15.7 L16.9 19.5 L17.7 23.2", "M12 11.8 L13 13.6 L12 15.4 L11 13.6 Z")
 
@@ -423,6 +426,218 @@ internal class RafagaTelarana(context: Context, private val cx: Float, private v
         fun lanzar(contenedor: ViewGroup, cx: Float, cy: Float, radio: Float, color: Int = Fin.C_ACCENT_SOFT) {
             if (!ValueAnimator.areAnimatorsEnabled()) return
             val v = RafagaTelarana(contenedor.context, cx, cy, radio, color)
+            contenedor.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            v.lanzar()
+        }
+    }
+}
+
+/**
+ * La telaraña de tu racha: un anillo por cada día seguido sin pasarte de lo que puedes gastar al día
+ * (hasta 10; después se va haciendo más tupida). El anillo de hoy brilla en rojo. Al aparecer, la araña la teje:
+ * primero los rayos y luego los anillos, uno por uno. Si hoy te pasaste, se pone roja entera.
+ */
+internal class TelaranaRacha(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val hilo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 1.2f * d
+    }
+    private val nuevo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 2f * d
+    }
+    private val cuerpo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val patas = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 1.3f * d
+    }
+    private val ruta = Path()
+    private var dias = 0
+    private var roja = false
+    private var p = 1f
+    private var animador: ValueAnimator? = null
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun poner(dias: Int, roja: Boolean) {
+        this.dias = dias.coerceAtLeast(0)
+        this.roja = roja
+        val tono = if (roja) Fin.C_REC else Fin.C_ACCENT
+        hilo.color = (tono and 0x00FFFFFF) or 0x66000000
+        nuevo.color = tono
+        cuerpo.color = tono
+        patas.color = tono
+        animador?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            p = 1f
+            invalidate()
+            return
+        }
+        p = 0f
+        animador = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900L + 90L * min(this@TelaranaRacha.dias, 10)
+            startDelay = 250
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                p = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        animador?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val lado = min(width - paddingLeft - paddingRight, height - paddingTop - paddingBottom).toFloat()
+        if (lado <= 0f) return
+        val cx = paddingLeft + (width - paddingLeft - paddingRight) / 2f
+        val cy = paddingTop + (height - paddingTop - paddingBottom) / 2f
+        val r = lado / 2f - nuevo.strokeWidth
+        val n = 12
+        // Los rayos crecen en el primer 30 % de la animación.
+        val pr = (p / 0.3f).coerceIn(0f, 1f)
+        ruta.reset()
+        Telarana.rayos(ruta, cx, cy, 0f, r * pr, n)
+        canvas.drawPath(ruta, hilo)
+        // Los anillos, uno por día (máximo 10; si hay más, se reparten igual pero más juntos).
+        val anillos = min(dias, 10)
+        if (anillos > 0) {
+            val pa = ((p - 0.3f) / 0.7f).coerceIn(0f, 1f) * anillos
+            for (i in 1..anillos) {
+                val f = (pa - (i - 1)).coerceIn(0f, 1f)
+                if (f <= 0f) break
+                ruta.reset()
+                Telarana.anillo(ruta, cx, cy, r * (0.14f + 0.86f * i / anillos), n)
+                val pincel = if (i == anillos) nuevo else hilo
+                val alfa = pincel.alpha
+                pincel.alpha = (alfa * f).toInt()
+                canvas.drawPath(ruta, pincel)
+                pincel.alpha = alfa
+            }
+        }
+        // La araña, en el centro, tejiendo.
+        val a = lado * 0.05f
+        val s = 2.2f * a
+        for (lado2 in intArrayOf(-1, 1)) {
+            for (k in 0 until 4) {
+                val y0 = cy - a * 0.6f + k * a * 0.45f
+                ruta.reset()
+                ruta.moveTo(cx, y0)
+                ruta.quadTo(cx + lado2 * s * 0.7f, y0 - a * (1.1f - k * 0.5f), cx + lado2 * s, y0 + a * (k - 1.2f) * 0.6f)
+                canvas.drawPath(ruta, patas)
+            }
+        }
+        canvas.drawCircle(cx, cy + a * 0.5f, a * 0.95f, cuerpo)
+        canvas.drawCircle(cx, cy - a * 0.75f, a * 0.55f, cuerpo)
+    }
+}
+
+/**
+ * El «sentido arácnido»: cuando te acercas a un tope (o te pasas), la pantalla tiembla en rojo un momento:
+ * líneas en zigzag que salen de [cx], [cy], una telaraña roja que se abre y un brillo rojo en los bordes.
+ */
+internal class SentidoAracnido(context: Context, private val cx: Float, private val cy: Float) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val zig = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 2.4f * d
+        color = Fin.C_REC
+    }
+    private val red = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 1.4f * d
+        color = Fin.C_ACCENT
+    }
+    private val borde = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ruta = Path()
+    private var p = 0f
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun lanzar() {
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1400
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                p = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    (parent as? ViewGroup)?.removeView(this@SentidoAracnido)
+                }
+            })
+            start()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        // Dos latidos: sube y baja dos veces.
+        val latido = sin(PI * ((p * 2f) % 1f)).toFloat()
+        val apaga = 1f - p * 0.45f
+        val fuerza = (latido * apaga).coerceIn(0f, 1f)
+
+        // Brillo rojo en los bordes de la pantalla.
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        borde.shader = android.graphics.RadialGradient(
+            w / 2f, h / 2f, max(w, h) * 0.75f,
+            intArrayOf(0x00000000, 0x00000000, (((0x70 * fuerza).toInt()) shl 24) or 0xE2343B),
+            floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, borde)
+
+        // Zigzags que salen de la cabeza, como un cosquilleo.
+        zig.alpha = (255 * fuerza).toInt()
+        val r0 = 34f * d + 10f * d * p
+        val largo = 26f * d
+        for (i in 0 until 8) {
+            val a = -PI / 2 + (i - 3.5) * (PI / 9)     // un abanico hacia arriba y a los lados
+            val c = cos(a).toFloat()
+            val s = sin(a).toFloat()
+            val nx = -s
+            val ny = c
+            ruta.reset()
+            for (k in 0..4) {
+                val t = r0 + largo * k / 4f
+                val lado = if (k % 2 == 0) 0f else (if ((k / 2) % 2 == 0) 1f else -1f) * 4f * d
+                val x = cx + c * t + nx * lado
+                val y = cy + s * t + ny * lado
+                if (k == 0) ruta.moveTo(x, y) else ruta.lineTo(x, y)
+            }
+            canvas.drawPath(ruta, zig)
+        }
+
+        // Una telaraña roja que se abre detrás.
+        red.alpha = (180 * (1f - p)).toInt().coerceIn(0, 255)
+        ruta.reset()
+        Telarana.completa(ruta, cx, cy, (60f + 160f * p) * d, 12, floatArrayOf(0.35f, 0.65f, 0.95f))
+        canvas.drawPath(ruta, red)
+    }
+
+    companion object {
+        /** Lanza el sentido arácnido dentro de [contenedor] (sin animaciones, no se dibuja: solo queda la vibración y el aviso). */
+        fun lanzar(contenedor: ViewGroup, cx: Float, cy: Float) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return
+            val v = SentidoAracnido(contenedor.context, cx, cy)
             contenedor.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             v.lanzar()
         }

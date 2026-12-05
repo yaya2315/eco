@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo del widget de Finanzas: negro, un brillo rojo arriba y una telaraña tenue en la esquina. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#F50E0E10" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.15"
+                android:centerY="0"
+                android:endColor="#00E2343B"
+                android:gradientRadius="220dp"
+                android:startColor="#38E2343B"
+                android:type="radial" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="top|end"
+        android:drawable="@drawable/telarana_arriba" />
+    <item>
+        <shape android:shape="rectangle">
+            <stroke android:width="1dp" android:color="#FF3A1A1D" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</layer-list>

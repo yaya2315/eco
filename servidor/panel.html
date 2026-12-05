@@ -92,6 +92,8 @@ button, input { font: inherit; color: inherit; }
 
 /* La brasa: humo rojo que sale de detrás del bloque importante de cada apartado. */
 .brasa { position: relative; isolation: isolate; }
+/* El brillo de las brasas puede salirse por los lados: que nunca cree una barra de desplazamiento horizontal. */
+.pagina { overflow-x: clip; }
 .brasa::before {
   content: ""; position: absolute; inset: -26% -16% -16% -20%; z-index: -1; pointer-events: none;
   background:
@@ -725,10 +727,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .fin-monto input::placeholder { color: #55555C; }
 .fin-monto input:focus { outline: none; }
 .fin-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.fin-cat { min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .15s, background-color .15s, color .15s; }
+.fin-cat { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px 0 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .15s, background-color .15s, color .15s; }
 .fin-cat:hover { color: var(--text); border-color: #34343B; }
 .fin-cat[aria-pressed="true"] { background: var(--fa); border-color: var(--fa); color: var(--fa-tinta); }
-.fin-cat.fin-cat-mas { border-style: dashed; background: transparent; color: var(--muted); }
+.fin-cat.fin-cat-mas { border-style: dashed; background: transparent; color: var(--muted); padding-left: 10px; }
+.fin-cat .simbolo { --lado: 20px; }
 .fin-extra { display: grid; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .fin-extra label { display: grid; gap: 4px; color: var(--muted); font-size: var(--t-xs); min-width: 0; }
 .fin-extra .control { min-height: 36px; padding: 6px var(--s3); font-size: var(--t-sm); }
@@ -772,16 +775,80 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .fin-dona-centro strong { font: 600 0.9375rem/1.2 var(--display); letter-spacing: -0.01em; white-space: nowrap; }
 .fin-dona-centro small { color: var(--faint); font-size: 0.6875rem; }
 .fin-leyenda { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: var(--t-xs); line-height: 1.35; width: 100%; min-width: 0; }
-.fin-leyenda li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
-.fin-leyenda i { width: 9px; height: 9px; border-radius: 3px; }
+.fin-leyenda li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
+.fin-leyenda .simbolo { --lado: 20px; }
 .fin-leyenda span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-leyenda b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-leyenda em { display: none; min-width: 4ch; text-align: right; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@container (min-width: 400px) { .fin-leyenda li { grid-template-columns: 9px minmax(0, 1fr) auto auto; } .fin-leyenda em { display: block; } }
+@container (min-width: 400px) { .fin-leyenda li { grid-template-columns: 20px minmax(0, 1fr) auto auto; } .fin-leyenda em { display: block; } }
 @container (max-width: 289px) { .fin-dona { gap: var(--s3); } .fin-leyenda b { display: none; } .fin-leyenda em { display: block; } }
 
 /* Barras del periodo: se estiran al alto de la tarjeta */
 #fin-serie { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+/* Gráfica de líneas: lo que salió en rojo (con su brillo) y lo que entró en gris punteado */
+.fin-lineas { position: relative; min-height: 0; touch-action: pan-y; }
+.fin-lineas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fin-linea-gasto { fill: none; stroke: var(--acento); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(226, 52, 59, 0.55)); }
+.fin-linea-ingreso { fill: none; stroke: #74747C; stroke-width: 1.6; stroke-dasharray: 5 5; stroke-linecap: round; }
+.fin-linea-area { fill: url(#fin-grad); }
+.fin-linea-rejilla { stroke: rgba(255, 255, 255, 0.05); stroke-dasharray: 2 4; }
+.fin-linea-base { stroke: var(--line); }
+.fin-linea-e { fill: var(--faint); font-size: 11px; }
+.fin-linea-e.actual { fill: var(--text); font-weight: 600; }
+.fin-linea-v { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fin-linea-punto { fill: #0B0B0D; stroke: var(--acento); stroke-width: 2; }
+.fin-linea-aro { fill: none; stroke: var(--acento); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+.fin-guia { stroke: rgba(255, 255, 255, 0.22); stroke-dasharray: 3 3; }
+.fin-guia-punto { fill: var(--acento); stroke: #fff; stroke-width: 1.5; }
+.fin-globo { position: absolute; z-index: 2; padding: 6px 10px; border-radius: 10px; border: 1px solid #3A1A1D; background: rgba(19, 19, 22, 0.96); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.8); font-size: var(--t-xs); line-height: 1.45; white-space: nowrap; pointer-events: none; translate: -50% calc(-100% - 10px); }
+.fin-globo b { display: block; color: var(--text); }
+.fin-globo span { color: var(--faint); }
+.fin-globo .rojo { color: var(--acento-suave); }
+.fin-leyenda-lineas { display: inline-flex; align-items: center; gap: 6px; margin-right: var(--s3); }
+.fin-leyenda-lineas i { width: 14px; height: 0; border-top: 2px solid var(--acento); }
+.fin-leyenda-lineas i.ingreso { border-top: 2px dashed #74747C; }
+@media (prefers-reduced-motion: no-preference) {
+  .fin-lineas svg.animar .fin-linea-gasto { stroke-dasharray: 1; animation: fin-trazar 1.3s cubic-bezier(.3, .6, .2, 1) both; }
+  .fin-lineas svg.animar .fin-linea-area, .fin-lineas svg.animar .fin-linea-ingreso { animation: fin-aparecer .9s .45s both; }
+  .fin-lineas svg.animar .fin-linea-v, .fin-lineas svg.animar .fin-linea-punto { animation: fin-aparecer .4s 1.05s both; }
+  .fin-linea-aro { animation: fin-latido 1.8s ease-out infinite; }
+  .fin-dona-grafico svg.animar circle { animation: fin-arco .9s cubic-bezier(.2, .7, .2, 1) both; }
+}
+@keyframes fin-trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fin-aparecer { from { opacity: 0; } }
+@keyframes fin-latido { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes fin-arco { from { stroke-dasharray: 0 400; } }
+
+/* Los símbolos de las categorías: los mismos trazos que la app (Arana.kt) */
+.simbolo { flex: none; display: inline-grid; width: var(--lado, 28px); height: var(--lado, 28px); }
+.simbolo svg { width: 100%; height: 100%; display: block; }
+.fin-item.con-simbolo { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 var(--s3); align-items: center; }
+.fin-item.con-simbolo .simbolo { --lado: 32px; grid-row: span 3; }
+
+/* La araña que cuelga de su hilo sobre la dona */
+.fin-arana { position: absolute; top: 0; right: var(--s5); width: 22px; height: 58px; pointer-events: none; transform-origin: 50% 0; opacity: .85; }
+.fin-arana svg { width: 100%; height: 100%; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) { .fin-arana { animation: fin-columpio 6.4s ease-in-out infinite; } }
+@keyframes fin-columpio { 0%, 100% { rotate: -7deg; } 50% { rotate: 7deg; } }
+
+/* Tu racha: una telaraña que crece un anillo por día */
+.fin-racha { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--s3); align-items: center; padding: var(--s3); border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(226, 52, 59, 0.08), transparent 60%); }
+.fin-racha.pasado { border-color: rgba(255, 90, 95, 0.45); }
+.fin-racha svg { width: 64px; height: 64px; display: block; }
+.fin-racha small { display: block; color: var(--acento-suave); font: 600 0.6875rem/1.4 var(--body); letter-spacing: .14em; }
+.fin-racha.pasado small { color: var(--rec); }
+.fin-racha strong { display: block; font: 600 var(--t-lg)/1.25 var(--display); }
+.fin-racha p { margin: 2px 0 0; color: var(--muted); font-size: var(--t-xs); line-height: 1.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .fin-racha .anillo { animation: fin-aparecer .35s both; animation-delay: calc(.35s + var(--i) * .09s); }
+  .fin-racha .rayos { animation: fin-aparecer .4s both; }
+}
+
+/* Telaraña que se dispara al guardar, y el «sentido arácnido» (brillo rojo en los bordes) */
+.rafaga { position: fixed; z-index: 60; width: 220px; height: 220px; margin: -110px 0 0 -110px; pointer-events: none; animation: rafaga .55s cubic-bezier(.2, .7, .2, 1) forwards; }
+@keyframes rafaga { from { transform: scale(.2) rotate(0deg); opacity: 1; } to { transform: scale(1) rotate(20deg); opacity: 0; } }
+.sentido { position: fixed; inset: 0; z-index: 59; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(226, 52, 59, 0.42)); animation: sentido 1.4s ease-in-out forwards; }
+@keyframes sentido { 0% { opacity: 0; } 18% { opacity: 1; } 36% { opacity: .2; } 54% { opacity: 1; } 100% { opacity: 0; } }
 .fin-barras { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2); min-height: 0; }
 .fin-barra-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 4px; justify-items: center; min-width: 0; min-height: 0; }
 .fin-barra-area { position: relative; width: 100%; min-height: 0; }
@@ -836,19 +903,19 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .fin-movs-cabeza .filtro { min-height: 28px; padding: 0 4px; justify-content: center; white-space: nowrap; }
 .fin-movs-cabeza .filtro[aria-pressed="true"] { border-color: var(--fa); }
 .fin-movs { margin: 0; padding: 2px var(--s2) var(--s3); list-style: none; }
-.fin-mov { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: 7px var(--s2); border-radius: var(--r-sm); position: relative; }
+.fin-mov { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: 7px var(--s2); border-radius: var(--r-sm); position: relative; }
 .fin-mov + .fin-mov { border-top: 1px solid rgba(33, 33, 38, 0.7); }
 .fin-mov:hover, .fin-mov:focus-within { background: var(--surface-2); }
-.fin-mov > i { width: 8px; height: 8px; border-radius: 50%; }
+.fin-mov .simbolo { --lado: 30px; }
 .fin-mov-txt { min-width: 0; display: grid; }
 .fin-mov-txt strong { font-size: var(--t-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-mov-txt small { color: var(--faint); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-mov-monto { font-size: var(--t-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-mov-monto.ingreso { color: var(--live); }
-.fin-mov-monto.ahorro { color: var(--muted); }
+.fin-mov-monto.ahorro, .fin-mov-monto.ajuste { color: var(--muted); }
 .fin-mov-acc { position: absolute; right: var(--s2); top: 50%; translate: 0 -50%; display: none; gap: 2px; padding-left: var(--s5); background: linear-gradient(90deg, transparent, var(--surface-2) 35%); }
 .fin-mov:hover .fin-mov-acc, .fin-mov:focus-within .fin-mov-acc { display: flex; }
-@media (hover: none) { .fin-mov { grid-template-columns: 8px minmax(0, 1fr) auto auto; } .fin-mov-acc { position: static; translate: none; display: flex; background: none; padding: 0; } }
+@media (hover: none) { .fin-mov { grid-template-columns: 30px minmax(0, 1fr) auto auto; } .fin-mov-acc { position: static; translate: none; display: flex; background: none; padding: 0; } }
 .fin-mov.editando { background: var(--surface-3); }
 
 /* Ventanita de finanzas (presupuesto, meta, pago fijo, cuenta) */
@@ -864,7 +931,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .fin-dona { height: auto; }
   .fin-dona-grafico { height: 140px; }
   @container (max-width: 340px) { .fin-dona { grid-template-columns: minmax(0, 1fr); justify-items: center; } .fin-leyenda b { display: block; } .fin-leyenda em { display: none; } }
-  .fin-barras { height: 150px; }
+  .fin-lineas { height: 170px; }
   .fin-tab-cuerpo { max-height: none; }
 }
 
@@ -1308,7 +1375,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <div class="fin-col fin-centro">
         <dl class="fin-kpis" id="fin-kpis"></dl>
         <div class="fin-par">
-          <section class="panel" aria-labelledby="fin-dona-titulo">
+          <section class="panel" aria-labelledby="fin-dona-titulo" style="position:relative">
+            <span class="fin-arana" id="fin-arana" aria-hidden="true"></span>
             <h3 class="fin-etiqueta" id="fin-dona-titulo">Gastos por categoría</h3>
             <div class="fin-llena" id="fin-dona"></div>
           </section>
@@ -2618,6 +2686,93 @@ function tono(color) {
   const n = parseInt(m[1], 16), g = [110, 110, 118], k = 0.35;
   return "#" + [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * (1 - k) + g[i] * k).toString(16).padStart(2, "0")).join("");
 }
+const SIMBOLOS = {"comida":"<path d=\"M2.8 4 L5.2 4 L7.6 14.2 L17.8 14.2 L20 7 L6.3 7\"/><path d=\"M9.6 10.6 L16.6 10.6\"/><circle cx=\"9\" cy=\"18.4\" r=\"1.5\"/><circle cx=\"16.4\" cy=\"18.4\" r=\"1.5\"/>","restaurantes":"<path d=\"M6.5 3 L6.5 8.5 Q6.5 11 9 11 Q11.5 11 11.5 8.5 L11.5 3\"/><path d=\"M9 3 L9 21\"/><path d=\"M17.5 21 L17.5 3 Q14.2 5.8 14.2 10.4 Q14.2 13.4 17.5 13.4\"/>","transporte":"<path d=\"M5 5.5 Q5 3 7.5 3 L16.5 3 Q19 3 19 5.5 L19 16.5 L5 16.5 Z\"/><path d=\"M5 10.5 L19 10.5\"/><path d=\"M8 3 L8 10.5\"/><path d=\"M7.5 16.5 L7.5 20\"/><path d=\"M16.5 16.5 L16.5 20\"/><circle cx=\"8.4\" cy=\"13.6\" r=\"0.8\"/><circle cx=\"15.6\" cy=\"13.6\" r=\"0.8\"/>","educacion":"<path d=\"M2.5 9.2 L12 4.6 L21.5 9.2 L12 13.8 Z\"/><path d=\"M6.4 11.2 L6.4 15.6 Q12 19.6 17.6 15.6 L17.6 11.2\"/><path d=\"M21.5 9.2 L21.5 14.6\"/>","salud":"<path d=\"M12 20.2 Q3 14.4 3 8.8 Q3 4.8 6.8 4.8 Q9.8 4.8 12 7.8 Q14.2 4.8 17.2 4.8 Q21 4.8 21 8.8 Q21 14.4 12 20.2 Z\"/><path d=\"M6.4 12 L9.2 12 L10.6 9.4 L13.2 15 L14.6 12 L17.6 12\"/>","trabajo":"<path d=\"M3.5 8 L20.5 8 L20.5 19.5 L3.5 19.5 Z\"/><path d=\"M9 8 L9 5.6 Q9 4.5 10.1 4.5 L13.9 4.5 Q15 4.5 15 5.6 L15 8\"/><path d=\"M3.5 13.2 L20.5 13.2\"/><path d=\"M10.8 11.8 L13.2 11.8 L13.2 14.6 L10.8 14.6 Z\"/>","tecnologia":"<path d=\"M5 5 L19 5 L19 15.2 L5 15.2 Z\"/><path d=\"M2.5 19 L21.5 19\"/><path d=\"M5 15.2 L3 19\"/><path d=\"M19 15.2 L21 19\"/><path d=\"M10.2 8 L8.2 10.1 L10.2 12.2\"/><path d=\"M13.8 8 L15.8 10.1 L13.8 12.2\"/>","suscripciones":"<path d=\"M2.8 4.8 L21.2 4.8 L21.2 16.2 L2.8 16.2 Z\"/><path d=\"M10 7.8 L10 13.2 L14.6 10.5 Z\"/><path d=\"M8 20 L16 20\"/><path d=\"M12 16.2 L12 20\"/>","hogar":"<path d=\"M3 11.4 L12 4 L21 11.4\"/><path d=\"M5.8 9.2 L5.8 20 L18.2 20 L18.2 9.2\"/><path d=\"M10 20 L10 14.4 L14 14.4 L14 20\"/>","ropa":"<path d=\"M8.6 4 L4 6.6 L2.6 10.6 L6 11.6 L6 20 L18 20 L18 11.6 L21.4 10.6 L20 6.6 L15.4 4 Q12 7 8.6 4 Z\"/><path d=\"M6 11.6 L6 8.6\"/><path d=\"M18 11.6 L18 8.6\"/>","ocio":"<path d=\"M7.2 7.8 L16.8 7.8 Q21.6 7.8 21.6 13.6 Q21.6 18.2 18.6 18.2 Q16.6 18.2 15 15.6 L9 15.6 Q7.4 18.2 5.4 18.2 Q2.4 18.2 2.4 13.6 Q2.4 7.8 7.2 7.8 Z\"/><path d=\"M7.4 10.6 L7.4 14.2\"/><path d=\"M5.6 12.4 L9.2 12.4\"/><circle cx=\"15.4\" cy=\"11.4\" r=\"0.8\"/><circle cx=\"17.6\" cy=\"13.4\" r=\"0.8\"/>","regalos":"<path d=\"M3.8 8.6 L20.2 8.6 L20.2 12 L3.8 12 Z\"/><path d=\"M5.4 12 L5.4 20.2 L18.6 20.2 L18.6 12\"/><path d=\"M12 8.6 L12 20.2\"/><path d=\"M12 8.6 Q8.2 8.8 7.4 6.8 Q6.8 4.6 8.8 4.4 Q11 4.4 12 8.6 Q13 4.4 15.2 4.4 Q17.2 4.6 16.6 6.8 Q15.8 8.8 12 8.6\"/>","recargas":"<path d=\"M8.6 2.6 L15.4 2.6 Q17 2.6 17 4.2 L17 19.8 Q17 21.4 15.4 21.4 L8.6 21.4 Q7 21.4 7 19.8 L7 4.2 Q7 2.6 8.6 2.6 Z\"/><path d=\"M10.6 18.6 L13.4 18.6\"/><path d=\"M12.9 6.4 L10.2 11.1 L12.7 11.1 L11.3 15.4 L14.2 10.3 L11.6 10.3 Z\"/>","deudas":"<path d=\"M2.5 5.8 L21.5 5.8 L21.5 18.2 L2.5 18.2 Z\"/><path d=\"M2.5 9.8 L21.5 9.8\"/><path d=\"M5.4 14.6 L9.6 14.6\"/><path d=\"M15 14.6 L18.6 14.6\"/>","publicidad":"<path d=\"M3.4 9.6 L3.4 14.4 L7 14.4 L16 19 L16 5 L7 9.6 Z\"/><path d=\"M7 14.4 L8.6 19.8 L11.2 19.8 L10.2 15.8\"/><path d=\"M19 9.2 Q20.8 12 19 14.8\"/>","impuestos":"<path d=\"M5.8 3 L14.4 3 L18.4 7 L18.4 21 L5.8 21 Z\"/><path d=\"M14.4 3 L14.4 7 L18.4 7\"/><path d=\"M9 17.4 L15.2 10.6\"/><circle cx=\"9.6\" cy=\"11.4\" r=\"1.1\"/><circle cx=\"14.6\" cy=\"16.6\" r=\"1.1\"/>","otros":"<path d=\"M12.00 12.00 L12.00 3.00\"/><path d=\"M12.00 12.00 L18.36 5.64\"/><path d=\"M12.00 12.00 L21.00 12.00\"/><path d=\"M12.00 12.00 L18.36 18.36\"/><path d=\"M12.00 12.00 L12.00 21.00\"/><path d=\"M12.00 12.00 L5.64 18.36\"/><path d=\"M12.00 12.00 L3.00 12.00\"/><path d=\"M12.00 12.00 L5.64 5.64\"/><path d=\"M12.00 8.40 Q13.10 9.34 14.55 9.45 Q14.66 10.90 15.60 12.00 Q14.66 13.10 14.55 14.55 Q13.10 14.66 12.00 15.60 Q10.90 14.66 9.45 14.55 Q9.34 13.10 8.40 12.00 Q9.34 10.90 9.45 9.45 Q10.90 9.34 12.00 8.40\"/><path d=\"M12.00 5.40 Q14.02 7.12 16.67 7.33 Q16.88 9.98 18.60 12.00 Q16.88 14.02 16.67 16.67 Q14.02 16.88 12.00 18.60 Q9.98 16.88 7.33 16.67 Q7.12 14.02 5.40 12.00 Q7.12 9.98 7.33 7.33 Q9.98 7.12 12.00 5.40\"/>","ahorro":"<path d=\"M4 4 L20 4 L20 18.6 L4 18.6 Z\"/><circle cx=\"12\" cy=\"11.3\" r=\"3.6\"/><path d=\"M12 7.7 L12 9.2\"/><path d=\"M12 13.4 L12 14.9\"/><path d=\"M8.4 11.3 L9.9 11.3\"/><path d=\"M14.1 11.3 L15.6 11.3\"/><path d=\"M6.6 18.6 L6.6 21\"/><path d=\"M17.4 18.6 L17.4 21\"/>","clientes":"<circle cx=\"9\" cy=\"7.8\" r=\"3\"/><path d=\"M3.4 20 Q3.4 13.8 9 13.8 Q14.6 13.8 14.6 20\"/><path d=\"M15.4 4.9 Q18.4 5.3 18.4 7.9 Q18.4 10.6 15.5 10.9\"/><path d=\"M17 13.9 Q20.6 14.8 20.6 20\"/>","sueldo":"<path d=\"M2.5 6.4 L21.5 6.4 L21.5 17.6 L2.5 17.6 Z\"/><circle cx=\"12\" cy=\"12\" r=\"2.9\"/><circle cx=\"6\" cy=\"12\" r=\"0.7\"/><circle cx=\"18\" cy=\"12\" r=\"0.7\"/>","mesada":"<circle cx=\"15.6\" cy=\"6.6\" r=\"3\"/><path d=\"M2.6 13.4 L6.4 13.4 Q8 12 10.4 12 L13.8 12 Q15.4 12 15.4 13.4 Q15.4 14.8 13.8 14.8 L10.4 14.8\"/><path d=\"M6.4 19.6 L13.4 19.6 Q15.4 19.6 17.4 17.9 L20.9 14.7 Q20.5 13.1 18.9 13.7 L15.2 15.6\"/><path d=\"M2.6 13.4 L2.6 19.6 L6.4 19.6 L6.4 13.4\"/>","ventas":"<path d=\"M5 8 L19 8 L18 21 L6 21 Z\"/><path d=\"M9 10.6 L9 6.6 Q9 3.6 12 3.6 Q15 3.6 15 6.6 L15 10.6\"/>","reembolso":"<path d=\"M19 12 Q19 5 12 5 Q7.6 5 5.6 8.6\"/><path d=\"M5 5.2 L5.6 8.6 L9 8\"/><path d=\"M5 12 Q5 19 12 19 Q16.4 19 18.4 15.4\"/><path d=\"M19 18.8 L18.4 15.4 L15 16\"/>","ajuste":"<path d=\"M4 7 L6.6 7\"/><path d=\"M11.4 7 L20 7\"/><circle cx=\"9\" cy=\"7\" r=\"2.4\"/><path d=\"M4 17 L12.6 17\"/><path d=\"M17.4 17 L20 17\"/><circle cx=\"15\" cy=\"17\" r=\"2.4\"/><path d=\"M4 12 L20 12\"/>","otros_ingresos":"<path d=\"M12 3 Q13 11 21 12 Q13 13 12 21 Q11 13 3 12 Q11 11 12 3 Z\"/><path d=\"M18.6 3.4 L18.6 6.8\"/><path d=\"M16.9 5.1 L20.3 5.1\"/>","microfono":"<path d=\"M9 5.5 Q9 2.5 12 2.5 Q15 2.5 15 5.5 L15 10.5 Q15 13.5 12 13.5 Q9 13.5 9 10.5 Z\"/><path d=\"M5.5 10.5 Q5.5 17.2 12 17.2 Q18.5 17.2 18.5 10.5\"/><path d=\"M12 17.2 L12 21\"/><path d=\"M8.5 21 L15.5 21\"/>"};
+const SIMBOLO_RED = "M18.0 18.0L18.0 1.1M18.0 18.0L26.4 3.4M18.0 18.0L32.6 9.6M18.0 18.0L34.9 18.0M18.0 18.0L32.6 26.4M18.0 18.0L26.4 32.6M18.0 18.0L18.0 34.9M18.0 18.0L9.6 32.6M18.0 18.0L3.4 26.5M18.0 18.0L1.1 18.0M18.0 18.0L3.4 9.5M18.0 18.0L9.5 3.4M18.0 10.9Q19.5 12.2 21.5 11.9Q22.2 13.8 24.1 14.5Q23.8 16.5 25.1 18.0Q23.8 19.5 24.1 21.5Q22.2 22.2 21.5 24.1Q19.5 23.8 18.0 25.1Q16.5 23.8 14.5 24.1Q13.8 22.2 11.9 21.5Q12.2 19.5 10.9 18.0Q12.2 16.5 11.9 14.5Q13.8 13.8 14.5 11.9Q16.5 12.2 18.0 10.9M18.0 5.5Q20.7 7.9 24.3 7.2Q25.4 10.6 28.8 11.7Q28.1 15.3 30.5 18.0Q28.1 20.7 28.8 24.3Q25.4 25.4 24.3 28.8Q20.7 28.1 18.0 30.5Q15.3 28.1 11.7 28.8Q10.6 25.4 7.2 24.3Q7.9 20.7 5.5 18.0Q7.9 15.3 7.2 11.7Q10.6 10.6 11.7 7.2Q15.3 7.9 18.0 5.5";
+
+/** Un color mezclado con blanco ([k] de 0 a 1), para que el trazo del símbolo se lea sobre el negro. */
+function aclarar(color, k) {
+  const m = /^#([0-9a-f]{6})$/i.exec(color || "");
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  return "#" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, "0")).join("");
+}
+/** El símbolo de una categoría, dibujado igual que en la app: círculo oscuro, telaraña tenue, aro y trazo. */
+function simbolo(clave, color, rojo = false) {
+  const c = rojo ? "#FF5A5F" : tono(color || "#8C8CA6");
+  const t = SIMBOLOS[clave === "regalo" ? "regalos" : clave] || SIMBOLOS.otros;
+  return `<span class="simbolo" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17.46" fill="#131316"/>`
+    + `<path d="${SIMBOLO_RED}" fill="none" stroke="rgba(255,255,255,.11)" stroke-width=".43"/>`
+    + `<circle cx="18" cy="18" r="17.46" fill="none" stroke="${c}" stroke-opacity=".7" stroke-width="1.08"/>`
+    + `<g transform="translate(8.88 8.88) scale(.76)" fill="none" stroke="${aclarar(c, 0.3)}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${t}</g></svg></span>`;
+}
+const ARANA_SVG = '<svg viewBox="0 -34 24 58"><path d="M12 -34 L12 7" stroke="rgba(255,255,255,.28)" stroke-width=".7"/><g fill="none" stroke="#E2343B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.3" r="1.5"/><path d="M12 9.5 Q14.3 10.3 14.3 13.6 Q14.3 17.7 12 19.8 Q9.7 17.7 9.7 13.6 Q9.7 10.3 12 9.5 Z"/><path d="M10.6 10.4 L6.9 6.3 L5.8 1.4M10.1 11.9 L4.6 9.5 L1.5 5.6M10 13.6 L4.4 14.7 L1.4 19.2M10.5 15.7 L7.1 19.5 L6.3 23.2M13.4 10.4 L17.1 6.3 L18.2 1.4M13.9 11.9 L19.4 9.5 L22.5 5.6M14 13.6 L19.6 14.7 L22.6 19.2M13.5 15.7 L16.9 19.5 L17.7 23.2"/></g></svg>';
+const conMovimiento = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Un número que cuenta de [desde] a [hasta] (centavos), escrito con [formato]. */
+function contar(el, desde, hasta, formato, ms = 800) {
+  if (!el) return;
+  if (!conMovimiento() || desde === hasta) { el.textContent = formato(hasta); return; }
+  const t0 = performance.now();
+  const paso = (t) => {
+    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = formato(Math.round(desde + (hasta - desde) * e));
+    if (k < 1 && el.isConnected) requestAnimationFrame(paso);
+  };
+  el.textContent = formato(desde);
+  requestAnimationFrame(paso);
+}
+/** Las tarjetas aparecen una tras otra, subiendo un poquito. */
+function entrar(lista) {
+  if (!conMovimiento()) return;
+  [...lista].forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
+    { duration: 420, delay: 45 * Math.min(i, 9), easing: "cubic-bezier(.2, .7, .2, 1)", fill: "backwards" }));
+}
+/** Una telaraña que se dispara desde el centro de [el] (al guardar). */
+function rafaga(el) {
+  if (!conMovimiento() || !el) return;
+  const r = el.getBoundingClientRect();
+  const v = document.createElement("div");
+  v.className = "rafaga";
+  v.style.left = (r.left + r.width / 2) + "px";
+  v.style.top = (r.top + r.height / 2) + "px";
+  v.innerHTML = `<svg viewBox="0 0 36 36" width="220" height="220"><path d="${SIMBOLO_RED}" fill="none" stroke="#F2797D" stroke-width=".35"/></svg>`;
+  document.body.append(v);
+  setTimeout(() => v.remove(), 600);
+}
+/** El sentido arácnido: la pantalla late dos veces en rojo por los bordes (cuando te acercas a un tope). */
+function sentidoAracnido() {
+  if (!conMovimiento()) return;
+  const v = document.createElement("div");
+  v.className = "sentido";
+  document.body.append(v);
+  setTimeout(() => v.remove(), 1500);
+}
+/** La telaraña de la racha: rayos y un anillo por día (máximo 10); el de hoy, en rojo vivo. */
+function telaranaRacha(dias, roja) {
+  const n = 12, cx = 32, cy = 32, r = 29, anillos = Math.min(dias, 10);
+  const color = roja ? "#FF5A5F" : "#E2343B";
+  let rayos = "";
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + 2 * Math.PI * i / n;
+    rayos += `M${cx} ${cy}L${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+  }
+  const anillo = (rr) => {
+    let d = "";
+    for (let i = 0; i <= n; i++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * i / n, x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a);
+      if (!i) { d += `M${x.toFixed(1)} ${y.toFixed(1)}`; continue; }
+      const m = -Math.PI / 2 + 2 * Math.PI * (i - 0.5) / n;
+      d += `Q${(cx + rr * 0.84 * Math.cos(m)).toFixed(1)} ${(cy + rr * 0.84 * Math.sin(m)).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return d;
+  };
+  let aros = "";
+  for (let i = 1; i <= anillos; i++) {
+    const ultimo = i === anillos;
+    aros += `<path class="anillo" style="--i:${i}" d="${anillo(r * (0.14 + 0.86 * i / anillos))}" stroke="${color}" stroke-opacity="${ultimo ? 1 : 0.42}" stroke-width="${ultimo ? 1.8 : 1}"/>`;
+  }
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke-linecap="round"><path class="rayos" d="${rayos}" stroke="${color}" stroke-opacity=".42" stroke-width="1"/>${aros}</g>`
+    + `<g fill="${color}"><circle cx="32" cy="33.5" r="3"/><circle cx="32" cy="29.4" r="1.8"/></g></svg>`;
+}
 function dineroBreve(c) { return dinero(c).replace(/\.00$/, ""); }
 function dineroCorto(c) {
   const n = c / 100;
@@ -2689,7 +2844,8 @@ function pintarFinanzas() {
   $("fin-cuentas").innerHTML = d.cuentas.map((c) =>
     `<button class="filtro" type="button" data-fin-cuenta="${c.id}" aria-pressed="${c.id === d.cuenta}">${esc(c.nombre)}</button>`).join("")
     + `<button class="fin-lapiz" type="button" id="fin-cuenta-editar" aria-label="Cambiar el nombre de esta cuenta" title="Cambiar el nombre de esta cuenta">${ICONO.editar}</button>`
-    + `<button class="filtro fin-mas" type="button" id="fin-cuenta-nueva">+ Cuenta</button>`;
+    + `<button class="filtro fin-mas" type="button" id="fin-cuenta-nueva">+ Cuenta</button>`
+    + `<button class="filtro fin-mas" type="button" id="fin-cuenta-ajustar" title="Si Eco no cuadra con lo que tienes de verdad">Ajustar saldo</button>`;
   document.querySelectorAll("#fin-periodos [data-periodo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.periodo === p.tipo)));
   $("fin-periodo").textContent = p.tipo === "dia" && p.ref === d.hoy ? "Hoy" : p.titulo;
   $("fin-hoy").hidden = p.es_actual;
@@ -2706,7 +2862,7 @@ function pintarFinanzas() {
   const conDiario = p.tipo === "mes" && p.es_actual && c.libre > 0 && c.diario > 0;
   // Cada tarjeta lleva el texto largo y uno corto: si la tarjeta es angosta se ve el corto, entero.
   const kpi = (titulo, de, valor, pie, pieCorto, clase = "") =>
-    `<div class="fin-kpi${clase}"><dt>${titulo}<span class="largo">${de}</span></dt><dd><b>${valor}</b>`
+    `<div class="fin-kpi${clase}"><dt>${titulo}<span class="largo">${de}</span></dt><dd><b data-c="${valor}">${dinero(valor)}</b>`
     + `<small title="${esc(pie)}"><span class="largo">${esc(pie)}</span><span class="corto">${esc(pieCorto)}</span></small></dd></div>`;
   const cuantos = (n, uno, varios) => (n ? plural(n, uno, varios) : "nada anotado");
   const pctAhorro = t.ingreso && t.ahorro ? Math.round(t.ahorro * 100 / t.ingreso) : 0;
@@ -2720,16 +2876,36 @@ function pintarFinanzas() {
     : t.queda ? `${enEste}: ${cambioPeriodo}` : `sin cambios ${enEste}`;
   const pieQuedaCorto = !d.de_antes ? "ingresos − gastos" : t.queda ? `${cambioPeriodo} ${enEste}` : `sin cambios ${enEste}`;
   $("fin-kpis").innerHTML =
-    kpi("Ingresos", " " + FIN_DE[p.tipo], dinero(t.ingreso), cuantos(nIng, "ingreso", "ingresos"), cuantos(nIng, "ingreso", "ingresos"))
-    + kpi("Gastos", " " + FIN_DE[p.tipo], dinero(t.gasto), cambio || cuantos(nGas, "gasto", "gastos"), cambio ? cambio.split(" vs.")[0].replace(/^−(.*)$/, "$1 menos").replace(/^\+(.*)$/, "$1 más") : cuantos(nGas, "gasto", "gastos"))
-    + kpi("Ahorrado", "", dinero(t.ahorro), pctAhorro ? pctAhorro + " % de lo que entró" : "para tus metas", pctAhorro ? pctAhorro + " % de ingresos" : "para tus metas")
-    + kpi(tienes < 0 ? "Te pasaste" : "Te queda", "", dinero(Math.abs(tienes)),
+    kpi("Ingresos", " " + FIN_DE[p.tipo], t.ingreso, cuantos(nIng, "ingreso", "ingresos"), cuantos(nIng, "ingreso", "ingresos"))
+    + kpi("Gastos", " " + FIN_DE[p.tipo], t.gasto, cambio || cuantos(nGas, "gasto", "gastos"), cambio ? cambio.split(" vs.")[0].replace(/^−(.*)$/, "$1 menos").replace(/^\+(.*)$/, "$1 más") : cuantos(nGas, "gasto", "gastos"))
+    + kpi("Ahorrado", "", t.ahorro, pctAhorro ? pctAhorro + " % de lo que entró" : "para tus metas", pctAhorro ? pctAhorro + " % de ingresos" : "para tus metas")
+    + kpi(tienes < 0 ? "Te pasaste" : "Te queda", "", Math.abs(tienes),
       conDiario ? `${dinero(c.diario)} por día hasta fin de mes` : pieQueda,
       conDiario ? `${dinero(c.diario)} por día` : pieQuedaCorto, " queda brasa" + (tienes < 0 ? " negativo" : ""));
 
-  $("fin-dona").innerHTML = donaHTML(d.por_categoria, t.gasto);
+  // Los números cuentan desde lo que mostraban antes (la primera vez, desde cero).
+  const kpis = [...$("fin-kpis").querySelectorAll("b[data-c]")];
+  kpis.forEach((b, i) => contar(b, fin.kpiAntes?.[i] ?? 0, Number(b.dataset.c), dinero));
+  fin.kpiAntes = kpis.map((b) => Number(b.dataset.c));
+
+  // La dona y la gráfica se animan solo si cambiaron los datos (no al reacomodar la ventana).
+  const claveDona = JSON.stringify(d.por_categoria), claveSerie = JSON.stringify(d.serie);
+  $("fin-dona").innerHTML = donaHTML(d.por_categoria, t.gasto, claveDona !== fin.claveDona);
+  const centro = $("fin-dona").querySelector(".fin-dona-centro strong");
+  if (centro && claveDona !== fin.claveDona) contar(centro, fin.donaAntes ?? 0, t.gasto, dinero, 1000);
+  fin.donaAntes = t.gasto;
   $("fin-serie-titulo").textContent = FIN_SERIE[p.tipo];
   $("fin-serie").innerHTML = serieHTML(d.serie);
+  lineasSerie($("fin-lineas"), d.serie, claveSerie !== fin.claveSerie);
+  fin.claveDona = claveDona;
+  fin.claveSerie = claveSerie;
+  if (!$("fin-arana").innerHTML) $("fin-arana").innerHTML = ARANA_SVG;
+  // Al cambiar de cuenta o de periodo, las tarjetas entran una tras otra.
+  const claveVista = `${d.cuenta}|${p.tipo}|${p.ref}`;
+  if (fin.claveVista !== claveVista) {
+    fin.claveVista = claveVista;
+    entrar(document.querySelectorAll("#finanzas .fin-kpi, #finanzas .fin-cuerpo .panel"));
+  }
   pintarTabs();
   pintarMovimientos();
   pintarCategorias();
@@ -2758,8 +2934,8 @@ function presupuestosHTML(d) {
   if (!d.presupuestos.length) return `<p class="panel-vacio">Ponle un tope por mes a una categoría (por ejemplo, Comer fuera). Eco te avisa al llegar al 80 % y si te pasas.</p>`;
   return `<div class="fin-rejilla">${d.presupuestos.map((x) => {
     const pct = Math.round(x.gastado * 100 / x.limite), clase = x.resta < 0 ? "pasado" : pct >= 80 ? "cerca" : "";
-    return `<button class="fin-item" type="button" data-fin-presu="${esc(x.categoria)}" aria-label="${esc(x.nombre)}: ${dinero(x.gastado)} de ${dinero(x.limite)}. Cambiar el tope.">
-      <span class="fin-item-fila"><span>${esc(x.nombre)}</span><b>${dineroBreve(x.gastado)} / ${dineroBreve(x.limite)}</b></span>
+    return `<button class="fin-item con-simbolo" type="button" data-fin-presu="${esc(x.categoria)}" aria-label="${esc(x.nombre)}: ${dinero(x.gastado)} de ${dinero(x.limite)}. Cambiar el tope.">
+      ${simbolo(x.categoria, x.color, pct >= 80)}<span class="fin-item-fila"><span>${esc(x.nombre)}</span><b>${dineroBreve(x.gastado)} / ${dineroBreve(x.limite)}</b></span>
       <span class="fin-progreso ${clase}"><i style="width:${Math.min(100, pct)}%"></i></span>
       <span class="fin-item-pie ${clase}">${x.resta < 0 ? `te pasaste ${dinero(-x.resta)}` : `quedan ${dinero(x.resta)}`}</span></button>`;
   }).join("")}</div>`;
@@ -2793,11 +2969,19 @@ function consejoHTML(d) {
   const c = d.consejo;
   const diario = c.libre > 0 && c.diario > 0
     ? `<div><p class="fin-diario">${dinero(c.diario)} <small>por día</small></p><p class="nota">es lo que puedes gastar para llegar a fin de mes (${plural(c.dias, "día", "días")}).</p></div>` : "";
-  return `<div class="fin-consejo">${diario}<ul class="fin-tips">${c.textos.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  const r = d.racha;
+  let racha = "";
+  if (r && r.diario > 0 && d.periodo.es_actual) {
+    const titulo = r.pasado ? "Hoy te pasaste" : r.dias === 1 ? "1 día" : `${r.dias} días seguidos`;
+    const pie = r.pasado ? `Llevas ${dinero(r.hoy)} de ${dinero(r.diario)}. Mañana empiezas a tejer otra.`
+      : `sin pasarte de ${dinero(r.diario)} al día. Cada día suma un anillo a tu telaraña.`;
+    racha = `<div class="fin-racha${r.pasado ? " pasado" : ""}">${telaranaRacha(r.dias, r.pasado)}<div><small>TU RACHA</small><strong>${titulo}</strong><p>${esc(pie)}</p></div></div>`;
+  }
+  return `<div class="fin-consejo">${racha}${diario}<ul class="fin-tips">${c.textos.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 }
 
 /** Dona: las categorías más grandes y el resto junto en «Otras». Los nombres siempre van escritos al lado. */
-function donaHTML(cats, total) {
+function donaHTML(cats, total, animar = false) {
   if (!total) return `<p class="panel-vacio">Sin gastos en este periodo. Anota el primero a la izquierda.</p>`;
   // La lista lleva las filas que caben en la tarjeta (23 px cada una); la última es «Otras» si sobran categorías.
   const alto = $("fin-dona").clientHeight, enColumnas = matchMedia("(min-width: 1100px) and (min-height: 600px)").matches;
@@ -2807,7 +2991,7 @@ function donaHTML(cats, total) {
   if (resto.length === 1) lista.push(resto[0]);
   else if (resto.length) {
     const suma = resto.reduce((s, c) => s + c.total, 0);
-    lista.push({ nombre: `Otras ${resto.length}`, color: "#5A5A62", total: suma, pct: Math.round(suma * 100 / total) });
+    lista.push({ clave: "otros", nombre: `Otras ${resto.length}`, color: "#5A5A62", total: suma, pct: Math.round(suma * 100 / total) });
   }
   const R = 46, C = 2 * Math.PI * R, hueco = lista.length > 1 ? 2.2 : 0;
   let pos = 0;
@@ -2818,30 +3002,102 @@ function donaHTML(cats, total) {
     return arco;
   }).join("");
   return `<div class="fin-dona">
-    <div class="fin-dona-grafico"><svg viewBox="0 0 120 120" role="img" aria-label="Gastos por categoría: ${esc(lista.map((c) => `${c.nombre} ${c.pct} %`).join(", "))}">${arcos}</svg>
+    <div class="fin-dona-grafico"><svg${animar ? ' class="animar"' : ""} viewBox="0 0 120 120" role="img" aria-label="Gastos por categoría: ${esc(lista.map((c) => `${c.nombre} ${c.pct} %`).join(", "))}">${arcos}</svg>
       <div class="fin-dona-centro"><strong>${dinero(total)}</strong><small>gastado</small></div></div>
-    <ul class="fin-leyenda">${lista.map((c) => `<li title="${esc(c.nombre)}: ${dinero(c.total)} (${c.pct} %)"><i style="background:${esc(tono(c.color))}"></i><span>${esc(c.nombre)}</span><b>${dinero(c.total)}</b><em>${c.pct} %</em></li>`).join("")}</ul></div>`;
+    <ul class="fin-leyenda">${lista.map((c) => `<li title="${esc(c.nombre)}: ${dinero(c.total)} (${c.pct} %)">${simbolo(c.clave, c.color)}<span>${esc(c.nombre)}</span><b>${dinero(c.total)}</b><em>${c.pct} %</em></li>`).join("")}</ul></div>`;
 }
 
-/** Barras: ocupan el alto que tenga la tarjeta (la más alta llega al 82 % para dejarle lugar a su número). */
+/** El hueco de la gráfica de líneas y, abajo, cuánto entró y salió (la gráfica la dibuja lineasSerie al medir el hueco). */
 function serieHTML(serie) {
-  const max = Math.max(...serie.map((s) => s.gasto), 1), muchas = serie.length > 8;
   const entro = serie.reduce((s, x) => s + x.ingreso, 0), salio = serie.reduce((s, x) => s + x.gasto, 0);
-  return `<div class="fin-barras" role="img" aria-label="${esc(serie.map((s) => `${s.etiqueta}: ${dinero(s.gasto)}`).join(", "))}">${serie.map((s) => {
-    const alto = s.gasto ? Math.max(2, Math.round(s.gasto / max * 82)) : 0;
-    const numero = s.gasto && (!muchas || s.actual || s.gasto === max) ? dineroCorto(s.gasto) : "";
-    return `<div class="fin-barra-col${s.actual ? " actual" : ""}" title="${esc(s.etiqueta)}: salió ${dinero(s.gasto)} · entró ${dinero(s.ingreso)}">
-      <div class="fin-barra-area"><span class="fin-barra-v" style="bottom:calc(${alto}% + 3px)">${numero}</span><span class="fin-barra-b" style="height:${alto}%"></span></div>
-      <span class="fin-barra-e">${esc(muchas ? s.etiqueta.charAt(0).toUpperCase() : s.etiqueta)}</span></div>`;
-  }).join("")}</div>
-    <p class="fin-barras-pie" title="En total: entró ${dinero(entro)} y salió ${dinero(salio)}">Entró ${dinero(entro)} · salió ${dinero(salio)}</p>`;
+  return `<div class="fin-lineas" id="fin-lineas" role="img" aria-label="${esc(serie.map((s) => `${s.etiqueta}: salió ${dinero(s.gasto)}, entró ${dinero(s.ingreso)}`).join("; "))}"></div>
+    <p class="fin-barras-pie" title="En total: entró ${dinero(entro)} y salió ${dinero(salio)}"><span class="fin-leyenda-lineas"><i></i>salió ${dinero(salio)}</span><span class="fin-leyenda-lineas"><i class="ingreso"></i>entró ${dinero(entro)}</span></p>`;
+}
+
+/**
+ * Gráfica de líneas curvas: lo que salió (rojo, con brillo y relleno) y lo que entró (gris punteado).
+ * Se dibuja con el tamaño real del hueco; al pasar el mouse (o el dedo) sale un globito con los números.
+ */
+function lineasSerie(caja, serie, animar) {
+  if (!caja) return;
+  const W = caja.clientWidth, H = caja.clientHeight, n = serie.length;
+  if (W < 60 || H < 60 || !n) {
+    // Todavía no tiene tamaño (por ejemplo, Finanzas aún estaba oculto): se dibuja en cuanto lo tenga.
+    if (n && !caja._espera) {
+      caja._espera = new ResizeObserver(() => {
+        if (caja.clientWidth < 60 || caja.clientHeight < 60) return;
+        caja._espera.disconnect();
+        caja._espera = null;
+        if (caja.isConnected) lineasSerie(caja, serie, animar);
+      });
+      caja._espera.observe(caja);
+    }
+    return;
+  }
+  const muchas = n > 8, izq = 12, der = 12, arr = 22, abj = 22, base = H - abj;
+  const max = Math.max(...serie.map((s) => Math.max(s.gasto, s.ingreso)), 1) * 1.08;
+  const X = (i) => (n === 1 ? W / 2 : izq + i * (W - izq - der) / (n - 1));
+  const Y = (v) => arr + (1 - v / max) * (base - arr);
+  const pg = serie.map((s, i) => [X(i), Y(s.gasto)]), pi = serie.map((s, i) => [X(i), Y(s.ingreso)]);
+  // Curva suave que pasa por cada punto (Catmull-Rom), sin salirse del área de la gráfica.
+  const curva = (p) => {
+    if (p.length === 1) return `M${(p[0][0] - 1).toFixed(1)} ${p[0][1].toFixed(1)}L${(p[0][0] + 1).toFixed(1)} ${p[0][1].toFixed(1)}`;
+    const dentro = (y) => Math.min(base, Math.max(arr, y));
+    let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+      const c1 = [b[0] + (c[0] - a[0]) / 6, dentro(b[1] + (c[1] - a[1]) / 6)];
+      const c2 = [c[0] - (e[0] - b[0]) / 6, dentro(c[1] - (e[1] - b[1]) / 6)];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`;
+    }
+    return d;
+  };
+  const dG = curva(pg), conIngresos = serie.some((s) => s.ingreso > 0);
+  const area = `${dG}L${pg[n - 1][0].toFixed(1)} ${base}L${pg[0][0].toFixed(1)} ${base}Z`;
+  const iAct = serie.findIndex((s) => s.actual);
+  const iMax = serie.reduce((m, s, i) => (s.gasto > serie[m].gasto ? i : m), 0);
+  const ancla = (i) => (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle");
+  const rejilla = [0.33, 0.66].map((f) => {
+    const y = (arr + f * (base - arr)).toFixed(1);
+    return `<line class="fin-linea-rejilla" x1="${izq}" x2="${W - der}" y1="${y}" y2="${y}"/>`;
+  }).join("");
+  const etiquetas = serie.map((s, i) =>
+    `<text class="fin-linea-e${s.actual ? " actual" : ""}" x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${ancla(i)}">${esc(muchas ? s.etiqueta.charAt(0).toUpperCase() : s.etiqueta)}</text>`).join("");
+  const valores = [...new Set([iAct, iMax])].filter((i) => i >= 0 && serie[i].gasto > 0).map((i) =>
+    `<text class="fin-linea-v" x="${pg[i][0].toFixed(1)}" y="${(pg[i][1] - 10).toFixed(1)}" text-anchor="${ancla(i)}">${dineroCorto(serie[i].gasto)}</text>`).join("");
+  const punto = iAct >= 0
+    ? `<circle class="fin-linea-aro" cx="${pg[iAct][0].toFixed(1)}" cy="${pg[iAct][1].toFixed(1)}" r="4"/><circle class="fin-linea-punto" cx="${pg[iAct][0].toFixed(1)}" cy="${pg[iAct][1].toFixed(1)}" r="4"/>` : "";
+  caja.innerHTML = `<svg${animar ? ' class="animar"' : ""} viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <defs><linearGradient id="fin-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2343B" stop-opacity=".30"/><stop offset="1" stop-color="#E2343B" stop-opacity="0"/></linearGradient></defs>
+    ${rejilla}<line class="fin-linea-base" x1="${izq}" x2="${W - der}" y1="${base}" y2="${base}"/>
+    ${conIngresos ? `<path class="fin-linea-ingreso" d="${curva(pi)}"/>` : ""}
+    <path class="fin-linea-area" d="${area}"/><path class="fin-linea-gasto" d="${dG}" pathLength="1"/>
+    ${punto}${valores}${etiquetas}
+    <line class="fin-guia" y1="${arr - 6}" y2="${base}" visibility="hidden"/><circle class="fin-guia-punto" r="4.5" visibility="hidden"/>
+  </svg><div class="fin-globo" hidden></div>`;
+  const guia = caja.querySelector(".fin-guia"), gp = caja.querySelector(".fin-guia-punto"), globo = caja.querySelector(".fin-globo");
+  const mostrar = (ev) => {
+    const r = caja.getBoundingClientRect(), x = ev.clientX - r.left;
+    const i = n === 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round((x - izq) / ((W - izq - der) / (n - 1)))));
+    const s = serie[i], [px, py] = pg[i];
+    guia.setAttribute("x1", px); guia.setAttribute("x2", px); guia.setAttribute("visibility", "visible");
+    gp.setAttribute("cx", px); gp.setAttribute("cy", py); gp.setAttribute("visibility", "visible");
+    globo.innerHTML = `<b>${esc(s.etiqueta)}</b><span class="rojo">salió ${dinero(s.gasto)}</span> · <span>entró ${dinero(s.ingreso)}</span>`;
+    globo.hidden = false;
+    globo.style.left = Math.max(80, Math.min(W - 80, px)) + "px";
+    globo.style.top = Math.max(40, py) + "px";
+  };
+  const ocultar = () => { guia.setAttribute("visibility", "hidden"); gp.setAttribute("visibility", "hidden"); globo.hidden = true; };
+  caja.onpointermove = mostrar;
+  caja.onpointerdown = mostrar;
+  caja.onpointerleave = ocultar;
 }
 
 function pintarMovimientos() {
   const d = fin.d, cuenta = { todos: d.movimientos.length };
   for (const m of d.movimientos) cuenta[m.tipo] = (cuenta[m.tipo] || 0) + 1;
   if (fin.filtro !== "todos" && !cuenta[fin.filtro]) fin.filtro = "todos";
-  $("fin-filtros").innerHTML = [["todos", "Todos"], ["gasto", "Gastos"], ["ingreso", "Ingresos"], ["ahorro", "Ahorro"]]
+  $("fin-filtros").innerHTML = [["todos", "Todos"], ["gasto", "Gastos"], ["ingreso", "Ingresos"], ["ahorro", "Ahorro"], ["ajuste", "Ajustes"]]
     .filter(([k]) => k === "todos" || cuenta[k])
     .map(([k, n]) => `<button class="filtro" type="button" data-fin-filtro="${k}" aria-pressed="${fin.filtro === k}" title="${cuenta[k] || 0}">${n}</button>`).join("");
   const lista = d.movimientos.filter((m) => fin.filtro === "todos" || m.tipo === fin.filtro);
@@ -2849,11 +3105,11 @@ function pintarMovimientos() {
   const origen = { telegram: "por Telegram", voz: "por voz", app: "desde el teléfono", fijo: "pago fijo" };
   $("fin-movs").innerHTML = lista.length ? lista.map((m) => {
     const detalle = [fechaCorta(m.fecha), m.nota, origen[m.origen]].filter(Boolean).join(" · ");
-    const monto = m.tipo === "ingreso" ? dinero(m.monto, true) : m.tipo === "gasto" ? dinero(-m.monto) : dinero(m.monto);
-    return `<li class="fin-mov${fin.editando === m.id ? " editando" : ""}" data-mov="${m.id}"><i style="background:${esc(tono(m.color))}"></i>
+    const monto = m.tipo === "ingreso" || m.tipo === "ajuste" ? dinero(m.monto, true) : m.tipo === "gasto" ? dinero(-m.monto) : dinero(m.monto);
+    return `<li class="fin-mov${fin.editando === m.id ? " editando" : ""}" data-mov="${m.id}">${simbolo(m.tipo === "ajuste" ? "ajuste" : m.categoria, m.color)}
       <span class="fin-mov-txt"><strong>${esc(m.nombre)}</strong><small title="${esc(detalle)}">${esc(detalle)}</small></span>
       <span class="fin-mov-monto ${m.tipo}">${monto}</span>
-      <span class="fin-mov-acc">${m.tipo === "ahorro" ? "" : `<button class="fin-lapiz" type="button" data-fin-editar="${m.id}" aria-label="Editar: ${esc(m.nombre)} ${dinero(m.monto)}">${ICONO.editar}</button>`}
+      <span class="fin-mov-acc">${m.tipo === "ahorro" || m.tipo === "ajuste" ? "" : `<button class="fin-lapiz" type="button" data-fin-editar="${m.id}" aria-label="Editar: ${esc(m.nombre)} ${dinero(m.monto)}">${ICONO.editar}</button>`}
         <button class="fin-lapiz" type="button" data-fin-borrar="${m.id}" aria-label="Borrar: ${esc(m.nombre)} ${dinero(m.monto)}">${ICONO.quitar}</button></span></li>`;
   }).join("") : `<li class="panel-vacio" style="padding:var(--s4) var(--s2)">Nada anotado ${FIN_DE[d.periodo.tipo]}. También puedes escribirle a Eco por Telegram: «gasté 3.50 en almuerzo».</li>`;
 }
@@ -2865,7 +3121,7 @@ function pintarCategorias() {
   const caben = 8;   // en pantallas bajitas el CSS deja ver solo 5
   const cortas = fin.todasCats ? cats : cats.filter((c, i) => i < caben || c.clave === fin.categoria);
   $("fin-cats").innerHTML = cortas.map((c) =>
-    `<button class="fin-cat" type="button" data-fin-cat="${esc(c.clave)}" aria-pressed="${c.clave === fin.categoria}">${esc(c.nombre)}</button>`).join("")
+    `<button class="fin-cat" type="button" data-fin-cat="${esc(c.clave)}" aria-pressed="${c.clave === fin.categoria}">${simbolo(c.clave, c.color)}${esc(c.nombre)}</button>`).join("")
     + (cats.length > caben ? `<button class="fin-cat fin-cat-mas" type="button" id="fin-cats-mas" aria-expanded="${!!fin.todasCats}">${fin.todasCats ? "Menos" : "Más"}</button>` : "");
   $("fin-cats").classList.toggle("todas", !!fin.todasCats);
   document.querySelectorAll("#fin-tipo [data-tipo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tipo === fin.tipo)));
@@ -2907,6 +3163,8 @@ $("fin-form").addEventListener("submit", async (ev) => {
   const r = await finPost("movimiento", datos);
   $("fin-guardar").disabled = false;
   if (!r) return;
+  rafaga($("fin-guardar"));
+  if (r.avisos?.length) sentidoAracnido();
   finSoltar();
   avisar(r.avisos?.[0] || (editando ? "Cambios guardados" : `${fin.tipo === "ingreso" ? "Ingreso" : "Gasto"} anotado: ${dinero(r.movimiento.monto)}`), r.avisos?.length ? 7000 : 2800);
   await cargarFinanzas();
@@ -3010,6 +3268,22 @@ async function finFijo(id) {
   if (r) { avisar(v.borrar ? "Pago fijo quitado" : "Pago fijo guardado"); cargarFinanzas(); }
 }
 
+/** «En realidad tengo $X»: la diferencia se guarda como un ajuste (no es gasto ni ingreso) y los movimientos no cambian. */
+async function finAjustar() {
+  const d = fin.d, c = d.cuentas.find((x) => x.id === d.cuenta);
+  const v = await finDialogo({
+    titulo: `Ajustar el saldo de ${c?.nombre || "esta cuenta"}`,
+    nota: `Eco dice que tienes ${dinero(d.saldo)}. Escribe cuánto tienes de verdad: guardo la diferencia como un ajuste y tus movimientos se quedan como están.`,
+    campos: [{ id: "saldo", etiqueta: "Lo que tienes de verdad", tipo: "dinero", valor: (d.saldo / 100).toFixed(2), ejemplo: "ej. 50.25" }],
+    boton: "Ajustar",
+  });
+  if (!v) return;
+  const r = await finPost("ajuste", { cuenta: d.cuenta, saldo: v.saldo });
+  if (!r) return;
+  avisar(r.igual ? "Ya cuadraba: no hubo que ajustar nada." : `Listo: ajusté ${dinero(r.movimiento.monto, true)}.`, 4200);
+  cargarFinanzas();
+}
+
 async function finCuenta(nueva) {
   const c = nueva ? null : fin.d.cuentas.find((x) => x.id === fin.cuenta);
   const v = await finDialogo({
@@ -3039,6 +3313,7 @@ $("finanzas").addEventListener("click", async (ev) => {
   if ((b = en("[data-fin-cuenta]"))) { fin.cuenta = Number(b.dataset.finCuenta); finSoltar(); return cargarFinanzas(); }
   if (en("#fin-cuenta-nueva")) return finCuenta(true);
   if (en("#fin-cuenta-editar")) return finCuenta(false);
+  if (en("#fin-cuenta-ajustar")) return finAjustar();
   if ((b = en("[data-periodo]"))) { fin.periodo = b.dataset.periodo; guardado.poner("eco-fin-periodo", fin.periodo); return cargarFinanzas(); }
   if (en("#fin-antes")) { fin.ref = fin.d.periodo.anterior; return cargarFinanzas(); }
   if (en("#fin-despues")) { fin.ref = fin.d.periodo.siguiente; return cargarFinanzas(); }

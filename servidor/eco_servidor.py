@@ -5791,6 +5791,19 @@ def _fin_centavos(valor) -> int | None:
     return c if 0 < c <= 10_000_000_000 else None
 
 
+def _fin_centavos_con_signo(valor) -> int | None:
+    """Como _fin_centavos, pero acepta cero y negativos («-25», «−3.50»): un saldo puede estar en rojo."""
+    if isinstance(valor, bool) or valor is None:
+        return None
+    t = str(valor).strip().replace("−", "-")
+    negativo = t.startswith("-")
+    t = t.lstrip("-").strip()
+    if t and re.fullmatch(r"[$\s]*0+(?:[.,]0*)?", t):
+        return 0
+    c = _fin_centavos(t)
+    return None if c is None else (-c if negativo else c)
+
+
 def _mes_mas(d: date, n: int) -> date:
     """El día 1 del mes que está n meses después (o antes) del de d."""
     m = d.year * 12 + d.month - 1 + n
@@ -5859,12 +5872,14 @@ def _fin_cuenta(con: sqlite3.Connection, valor=None) -> sqlite3.Row:
 
 
 def _fin_totales(con: sqlite3.Connection, cuenta: int, desde: date, hasta: date) -> dict:
-    t = {"ingreso": 0, "gasto": 0, "ahorro": 0}
+    """Lo que entró, salió y apartaste. Los ajustes de saldo (lo que corregiste a mano para que cuadre con lo que
+    de verdad tienes) no son gasto ni ingreso: solo cuentan en lo que te queda."""
+    t = {"ingreso": 0, "gasto": 0, "ahorro": 0, "ajuste": 0}
     for f in con.execute("SELECT tipo, COALESCE(SUM(monto), 0) AS s FROM fin_movimientos WHERE cuenta_id=? "
                          "AND fecha>=? AND fecha<=? GROUP BY tipo", (cuenta, desde.isoformat(), hasta.isoformat())):
         if f["tipo"] in t:
             t[f["tipo"]] = int(f["s"])
-    t["queda"] = t["ingreso"] - t["gasto"] - t["ahorro"]
+    t["queda"] = t["ingreso"] - t["gasto"] - t["ahorro"] + t["ajuste"]
     return t
 
 
@@ -5883,7 +5898,8 @@ def _fin_por_categoria(con: sqlite3.Connection, cuenta: int, desde: date, hasta:
 
 
 def _fin_mov_json(m) -> dict:
-    nombre, color, _ = FIN_CAT.get(m["categoria"], FIN_CAT["otros"])
+    nombre, color, _ = (("Ajuste de saldo", "#8A8A93", "ajuste") if m["tipo"] == "ajuste"
+                        else FIN_CAT.get(m["categoria"], FIN_CAT["otros"]))
     return {"id": m["id"], "cuenta": m["cuenta_id"], "tipo": m["tipo"], "monto": m["monto"],
             "categoria": m["categoria"], "nombre": nombre, "color": color, "nota": m["nota"] or "",
             "fecha": m["fecha"], "origen": m["origen"] or "", "meta": m["meta_id"]}
@@ -6007,6 +6023,26 @@ def _fin_consejo(con: sqlite3.Connection, cuenta: int, hoy: date, metas: list[di
     return {"diario": diario, "dias": dias, "por_pagar": por_pagar, "libre": libre, "textos": textos[:3]}
 
 
+def _fin_racha(con: sqlite3.Connection, cuenta: int, hoy: date, diario: int) -> dict:
+    """Tu racha: cuántos días seguidos (contando hoy) no te pasaste de lo que puedes gastar al día ([diario]).
+    Hoy cuenta mientras no te pases; no se cuentan los días antes de tu primer movimiento. Igual que en el teléfono."""
+    desde = hoy - timedelta(days=366)
+    por_dia = {f[0]: f[1] for f in con.execute(
+        "SELECT fecha, sum(monto) FROM fin_movimientos WHERE cuenta_id=? AND tipo='gasto' AND fecha>=? AND fecha<=? "
+        "GROUP BY fecha", (cuenta, desde.isoformat(), hoy.isoformat()))}
+    primero = con.execute("SELECT min(fecha) FROM fin_movimientos WHERE cuenta_id=?", (cuenta,)).fetchone()[0]
+    hoy_gasto = por_dia.get(hoy.isoformat(), 0)
+    dias = 0
+    if diario > 0 and primero:
+        d = hoy
+        while dias < 366 and d.isoformat() >= primero:
+            if por_dia.get(d.isoformat(), 0) > diario:
+                break
+            dias += 1
+            d -= timedelta(days=1)
+    return {"dias": dias, "diario": diario, "hoy": hoy_gasto, "pasado": diario > 0 and hoy_gasto > diario}
+
+
 def _fin_categorias_json(con: sqlite3.Connection, cuenta: int) -> dict:
     """Las categorías de gasto e ingreso; primero las que más usas en esa cuenta (últimos 4 meses), «Otros» al final."""
     desde = (ahora().date() - timedelta(days=120)).isoformat()
@@ -6040,6 +6076,7 @@ def api_finanzas(params: dict) -> dict:
         saldo = _fin_totales(con, cid, date(1, 1, 1), date(9999, 12, 31))["queda"]
         # Lo que traías de antes del periodo: «Te queda» (solo el periodo) + esto = lo que tienes al final.
         de_antes = _fin_totales(con, cid, date(1, 1, 1), desde - timedelta(days=1))["queda"]
+        consejo = _fin_consejo(con, cid, hoy, metas, fijos)
         return {
             "ok": True, "hoy": hoy.isoformat(), "moneda": CFG.get("finanzas", {}).get("moneda") or "$",
             "cuentas": [{"id": c["id"], "nombre": c["nombre"], "tipo": c["tipo"]} for c in cuentas],
@@ -6056,7 +6093,8 @@ def api_finanzas(params: dict) -> dict:
             "serie": _fin_serie(con, cid, tipo, ref),
             "presupuestos": _fin_presupuestos(con, cid, ref),
             "metas": metas, "fijos": fijos,
-            "consejo": _fin_consejo(con, cid, hoy, metas, fijos),
+            "consejo": consejo,
+            "racha": _fin_racha(con, cid, hoy, consejo["diario"]),
             "movimientos": [_fin_mov_json(m) for m in movs],
             "ahorro_pct": int(CFG.get("finanzas", {}).get("ahorro_pct") or 0),
         }
@@ -6237,6 +6275,50 @@ def api_finanzas_cambio(accion: str, datos: dict) -> tuple[int, dict]:
         mov, avisos = fin_registrar(cuenta, tipo, monto, categoria, nota, fecha, origen,
                                     uid=_fin_texto(datos.get("uid"), 64) or None)
         return 200, {"ok": True, "movimiento": mov, "avisos": avisos}
+
+    if accion == "interpretar":
+        # Lo que dictaste en la pantalla de Finanzas del teléfono: se entiende aquí, pero NO se guarda; el teléfono
+        # te lo muestra para que lo confirmes. Si no dijiste «gasté…», se entiende como de la pestaña abierta.
+        texto = _fin_texto(datos.get("texto"), 300)
+        d = fin_interpretar(texto) if texto else None
+        if not d and texto:
+            d = fin_interpretar(("me pagaron " if datos.get("tipo") == "ingreso" else "gasté ") + texto)
+        if not d or d["tipo"] not in ("gasto", "ingreso"):
+            return 200, {"ok": True, "entendido": False}
+        return 200, {"ok": True, "entendido": True, "tipo": d["tipo"], "monto": d["monto"],
+                     "categoria": d["categoria"], "nombre": FIN_CAT.get(d["categoria"], FIN_CAT["otros"])[0],
+                     "nota": d["nota"], "fecha": d["fecha"]}
+
+    if accion == "ajuste":
+        # «En realidad tengo $X»: se guarda la diferencia como un ajuste (no es gasto ni ingreso), y tus
+        # movimientos se quedan como están. El panel manda el saldo de verdad; el teléfono, la diferencia que
+        # calculó con lo que tenía guardado (así funciona igual aunque lo hayas hecho sin conexión).
+        uid = _fin_texto(datos.get("uid"), 64) or None
+        with closing(db()) as con, con:
+            if uid:
+                ya = con.execute("SELECT * FROM fin_movimientos WHERE uid=?", (uid,)).fetchone()
+                if ya:
+                    return 200, {"ok": True, "movimiento": _fin_mov_json(ya), "avisos": []}
+            cuenta = _fin_cuenta(con, datos.get("cuenta"))["id"]
+            if "saldo" in datos:
+                objetivo = _fin_centavos_con_signo(datos.get("saldo"))
+                if objetivo is None:
+                    return 400, {"ok": False, "error": "Escribe cuánto tienes de verdad en esta cuenta."}
+                diferencia = objetivo - _fin_totales(con, cuenta, date(1, 1, 1), date(9999, 12, 31))["queda"]
+            else:
+                diferencia = entero("diferencia")
+                if diferencia is None or abs(diferencia) > 10_000_000_000:
+                    return 400, {"ok": False, "error": "Escribe cuánto tienes de verdad en esta cuenta."}
+            if diferencia == 0:
+                return 200, {"ok": True, "igual": True, "avisos": []}
+            cur = con.execute(
+                "INSERT INTO fin_movimientos(cuenta_id, tipo, monto, categoria, nota, fecha, creado, origen, uid) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (cuenta, "ajuste", diferencia, "ajuste", "Ajuste de saldo",
+                 _fecha_valida(datos.get("fecha")) or hoy.isoformat(), ahora().isoformat(timespec="seconds"),
+                 "app" if datos.get("origen") == "app" else "panel", uid))
+            fila = con.execute("SELECT * FROM fin_movimientos WHERE id=?", (cur.lastrowid,)).fetchone()
+        return 200, {"ok": True, "movimiento": _fin_mov_json(fila), "avisos": []}
 
     if accion == "movimiento/borrar":
         mid = entero("id")

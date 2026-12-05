@@ -52,6 +52,17 @@ class FinanzasAnadirActivity : Activity() {
         private const val EXTRA_NOTA = "nota"
         private const val EXTRA_FECHA = "fecha"
         private const val EXTRA_CUENTA = "cuenta"
+        private const val EXTRA_PREVIO = "previo"
+
+        /** Abre esta pantalla para anotar uno nuevo ya lleno (lo que dijiste con la voz), para que solo lo revises. */
+        fun intentLleno(c: Context, tipo: String, monto: Long, categoria: String, nota: String, fecha: String): Intent =
+            Intent(c, FinanzasAnadirActivity::class.java)
+                .putExtra(EXTRA_PREVIO, true)
+                .putExtra(EXTRA_TIPO, tipo)
+                .putExtra(EXTRA_MONTO, monto)
+                .putExtra(EXTRA_CATEGORIA, categoria)
+                .putExtra(EXTRA_NOTA, nota)
+                .putExtra(EXTRA_FECHA, fecha)
 
         /** Abre esta pantalla para corregir ese movimiento ([m] como viene en la lista de Finanzas). */
         fun intentEditar(c: Context, m: JSONObject): Intent = Intent(c, FinanzasAnadirActivity::class.java)
@@ -111,7 +122,8 @@ class FinanzasAnadirActivity : Activity() {
         categorias = FinLocal.categorias(this, local, cuenta)
         cuentas = FinLocal.cuentas(this)
         if (intent.getStringExtra(EXTRA_TIPO) == "ingreso") tipo = "ingreso"
-        if (editando) {
+        val lleno = editando || intent.getBooleanExtra(EXTRA_PREVIO, false)
+        if (lleno) {
             idEditado = intent.getLongExtra(EXTRA_ID, 0L)
             uidEditado = intent.getStringExtra(EXTRA_UID) ?: ""
             categoria = intent.getStringExtra(EXTRA_CATEGORIA) ?: ""
@@ -137,7 +149,7 @@ class FinanzasAnadirActivity : Activity() {
         scroll.addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         setContentView(scroll)
         construir(col)
-        if (editando) {
+        if (lleno) {
             // Trae lo que tenía: "3.50" (o "25" si no lleva centavos) y su comentario.
             val monto = intent.getLongExtra(EXTRA_MONTO, 0L)
             if (monto > 0L) campoMonto.setText(if (monto % 100L == 0L) (monto / 100L).toString() else Fin.plano(monto))
@@ -496,6 +508,7 @@ class FinanzasAnadirActivity : Activity() {
             FinLocal.anotar(local, tipo, centavos, categoria, nota, fecha, cuenta)
             avisar(if (tipo == "ingreso") "Ingreso anotado" else "Gasto anotado")
         }
+        FinWidget.refresh(this)   // el widget de Finanzas ya muestra lo nuevo
         finish()
     }
 

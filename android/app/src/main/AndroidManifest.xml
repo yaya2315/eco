@@ -27,6 +27,10 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <!-- Para dictar un gasto en Finanzas con el reconocedor de voz del teléfono -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <!-- usesCleartextTraffic: la app habla con tu laptop por HTTP dentro de tu Wi-Fi. -->
@@ -148,6 +152,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/eco_widget" />
+        </receiver>
+
+        <!-- Widget de Finanzas: cuánto te queda y botones para anotar -->
+        <receiver
+            android:name=".FinWidget"
+            android:exported="false"
+            android:label="Eco Finanzas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fin_widget" />
         </receiver>
 
         <!-- Respuesta del instalador al actualizar Eco -->

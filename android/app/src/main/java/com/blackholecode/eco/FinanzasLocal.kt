@@ -163,6 +163,9 @@ internal object FinLocal {
 
     private fun cat(clave: String): Cat = tabla[clave] ?: tabla["otros"] ?: Cat(clave, "Otros", "#8C8CA6")
 
+    /** El nombre que se ve de una categoría ("restaurantes" → "Comer fuera"). */
+    fun nombreCategoria(clave: String): String = cat(clave).nombre
+
     // ───────────────────────── Lo que la pantalla pregunta ─────────────────────────
 
     /** Tus cuentas. Antes de la primera conexión hay una sola, «Personal» (la de siempre en la laptop). */
@@ -249,6 +252,30 @@ internal object FinLocal {
                 .put("centavos", centavos).put("categoria", categoria).put("nota", nota).put("fecha", fecha)
                 .put("cuenta", cuenta)
         )
+    }
+
+    /**
+     * «En realidad tengo [objetivo]»: guarda la diferencia con lo que dice el teléfono como un ajuste de saldo
+     * (no es gasto ni ingreso, y tus movimientos no cambian). Funciona sin conexión. Devuelve la diferencia (0 = ya cuadraba).
+     */
+    fun ajustar(c: Context, sp: SharedPreferences, cuenta: Long, objetivo: Long): Long {
+        val cid = cuentaReal(c, cuenta)
+        val ahora = totales(todos(c, sp).filter { it.cuenta == cid }, "0000-00-00", "9999-99-99").queda
+        val diferencia = objetivo - ahora
+        if (diferencia == 0L) return 0L
+        encolar(
+            sp,
+            JSONObject().put("uid", UUID.randomUUID().toString()).put("accion", "ajuste").put("tipo", "ajuste")
+                .put("centavos", diferencia).put("categoria", "ajuste").put("nota", "Ajuste de saldo")
+                .put("fecha", LocalDate.now().toString()).put("cuenta", cid)
+        )
+        return diferencia
+    }
+
+    /** El saldo de una cuenta con todo lo guardado en el teléfono (lo de la laptop más lo que espera subir). */
+    fun saldo(c: Context, sp: SharedPreferences, cuenta: Long): Long {
+        val cid = cuentaReal(c, cuenta)
+        return totales(todos(c, sp).filter { it.cuenta == cid }, "0000-00-00", "9999-99-99").queda
     }
 
     /** Aparta dinero para una meta de ahorro (también funciona sin conexión). */
@@ -429,7 +456,8 @@ internal object FinLocal {
         var ingreso = 0L
         var gasto = 0L
         var ahorro = 0L
-        val queda: Long get() = ingreso - gasto - ahorro
+        var ajuste = 0L   // lo que corregiste a mano para que el saldo cuadre: no es gasto ni ingreso
+        val queda: Long get() = ingreso - gasto - ahorro + ajuste
         fun json(): JSONObject = JSONObject().put("ingreso", ingreso).put("gasto", gasto).put("ahorro", ahorro).put("queda", queda)
     }
 
@@ -485,6 +513,7 @@ internal object FinLocal {
                 "ingreso" -> t.ingreso += m.monto
                 "gasto" -> t.gasto += m.monto
                 "ahorro" -> t.ahorro += m.monto
+                "ajuste" -> t.ajuste += m.monto
             }
         }
         return t
@@ -628,6 +657,31 @@ internal object FinLocal {
         return salida
     }
 
+    /**
+     * Tu racha: cuántos días seguidos (contando hoy) no te pasaste de [diario], lo que puedes gastar por día.
+     * Hoy cuenta mientras no te pases. No se cuentan los días antes de tu primer movimiento.
+     */
+    private fun racha(movs: List<Mov>, hoy: LocalDate, diario: Long): JSONObject {
+        val porDia = HashMap<String, Long>()
+        var primero = "9999-99-99"
+        for (m in movs) {
+            if (m.fecha < primero) primero = m.fecha
+            if (m.tipo == "gasto") porDia[m.fecha] = (porDia[m.fecha] ?: 0L) + m.monto
+        }
+        val gastoHoy = porDia[hoy.toString()] ?: 0L
+        var dias = 0
+        if (diario > 0L) {
+            var d = hoy
+            while (dias < 366 && d.toString() >= primero) {
+                if ((porDia[d.toString()] ?: 0L) > diario) break
+                dias++
+                d = d.minusDays(1)
+            }
+        }
+        return JSONObject().put("dias", dias).put("diario", diario).put("hoy", gastoHoy)
+            .put("pasado", diario > 0L && gastoHoy > diario)
+    }
+
     /** La ayuda para ahorrar: cuánto puedes gastar por día y dos o tres observaciones de este mes. */
     private fun consejo(movs: List<Mov>, hoy: LocalDate, metas: JSONArray, fijos: JSONArray, moneda: String, pct: Int): JSONObject {
         val ini = hoy.withDayOfMonth(1)
@@ -736,7 +790,7 @@ internal object FinLocal {
     }
 
     private fun json(m: Mov): JSONObject {
-        val k = cat(m.categoria)
+        val k = if (m.tipo == "ajuste") Cat("ajuste", "Ajuste de saldo", "#8A8A93") else cat(m.categoria)
         return JSONObject().put("id", m.id).put("uid", m.uid).put("cuenta", m.cuenta).put("tipo", m.tipo)
             .put("monto", m.monto).put("categoria", m.categoria).put("nombre", k.nombre).put("color", k.color)
             .put("nota", m.nota).put("fecha", m.fecha).put("origen", m.origen).put("meta", m.meta)
@@ -768,6 +822,7 @@ internal object FinLocal {
         val delPeriodo = movs.filter { it.fecha >= desde && it.fecha <= hasta }
             .sortedWith(compareByDescending<Mov> { it.fecha }.thenByDescending { it.orden })
         for (m in delPeriodo.take(500)) susMovs.put(json(m))
+        val elConsejo = consejo(movs, hoy, susMetas, susFijos, simbolo, pct)
         return JSONObject()
             .put("ok", true).put("hoy", hoy.toString()).put("moneda", simbolo)
             .put("cuentas", cuentas(c)).put("cuenta", cid)
@@ -787,7 +842,8 @@ internal object FinLocal {
             .put("serie", serie(movs, tipo, ref))
             .put("presupuestos", presupuestos(guardada, movs, cid, ref))
             .put("metas", susMetas).put("fijos", susFijos)
-            .put("consejo", consejo(movs, hoy, susMetas, susFijos, simbolo, pct))
+            .put("consejo", elConsejo)
+            .put("racha", racha(movs, hoy, elConsejo.optLong("diario")))
             .put("movimientos", susMovs)
             .put("ahorro_pct", pct)
     }
@@ -796,6 +852,12 @@ internal object FinLocal {
 
     /** Lo que se le manda a la laptop por un elemento de la cola: la acción y sus datos. */
     private fun envio(x: JSONObject): Pair<String, JSONObject> {
+        if (x.optString("accion") == "ajuste") {
+            val d = JSONObject().put("diferencia", centavosDe(x)).put("fecha", x.optString("fecha"))
+                .put("origen", "app").put("uid", x.optString("uid"))
+            if (x.optLong("cuenta") > 0L) d.put("cuenta", x.optLong("cuenta"))
+            return "ajuste" to d
+        }
         val monto = Fin.plano(centavosDe(x))
         if (x.optString("accion") == "meta") {
             return "meta" to JSONObject().put("id", x.optLong("meta")).put("aportar", monto)

@@ -3,6 +3,7 @@ package com.blackholecode.eco
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
@@ -46,6 +48,9 @@ import kotlin.math.roundToInt
 class FinanzasActivity : Activity() {
 
     companion object {
+        /** Abre Finanzas ya escuchando para dictar un gasto (lo usa el micrófono del widget). */
+        const val EXTRA_DICTAR = "dictar"
+
         private const val C_BG = Fin.C_BG
         private const val C_SURFACE = Fin.C_SURFACE
         private const val C_SURFACE_2 = Fin.C_SURFACE_2
@@ -60,6 +65,9 @@ class FinanzasActivity : Activity() {
         private const val C_LIVE = Fin.C_LIVE
 
         private const val MOVS_CORTOS = 30
+
+        /** El pedido al reconocedor de voz del teléfono (para dictar un gasto). */
+        private const val DICTAR = 41
 
         /** Cada cuánto se habla con la laptop mientras la pantalla está abierta. */
         private const val CADA_MS = 30_000L
@@ -98,6 +106,7 @@ class FinanzasActivity : Activity() {
     private lateinit var linea: TextView            // si lo de aquí ya está en la laptop, o qué espera para subir
     private lateinit var cuerpo: LinearLayout       // la sección que estás viendo
     private lateinit var mas: TextView              // el botón «+»
+    private lateinit var voz: View                  // el botón del micrófono: dictar un gasto
     private lateinit var velo: View                 // oscurece la pantalla detrás del menú
     private lateinit var menu: LinearLayout         // el menú lateral
 
@@ -117,6 +126,7 @@ class FinanzasActivity : Activity() {
     private var otraVez = false                  // pidieron sincronizar mientras ya había una en curso
     private var cuentaQuerida = 0L               // la cuenta recién creada: se abre en cuanto baja de la laptop
     private var saldoVisto: Long? = null         // el saldo que ya se mostró: si cambia, el número cuenta hasta el nuevo
+    private var ultimoSentido = 0L               // cuándo saltó el sentido arácnido (para no repetir lo mismo en un aviso)
 
     /** Mientras la pantalla está abierta, cada medio minuto se sube lo de aquí y se baja lo nuevo de la laptop. */
     private val pulso = object : Runnable {
@@ -134,6 +144,21 @@ class FinanzasActivity : Activity() {
         periodo = local.getString("periodo", "mes") ?: "mes"
         if (PERIODOS.none { it.first == periodo }) periodo = "mes"
         setContentView(construir())
+        if (savedInstanceState == null) pedidoDeDictar(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pedidoDeDictar(intent)
+    }
+
+    /** Si vienes del micrófono del widget, se abre el reconocedor de voz enseguida (una sola vez). */
+    private fun pedidoDeDictar(i: Intent?) {
+        if (i == null || !i.getBooleanExtra(EXTRA_DICTAR, false)) return
+        i.removeExtra(EXTRA_DICTAR)
+        pestana = "gasto"
+        ui.postDelayed({ if (!isFinishing) dictar() }, 350)
     }
 
     override fun onResume() {
@@ -237,6 +262,21 @@ class FinanzasActivity : Activity() {
             bottomMargin = dp(24)
         })
 
+        // Junto al «+», el micrófono: dices «gasté 3 dólares en pupusas» y queda listo para guardar.
+        voz = View(this).apply {
+            background = Fin.ripple(this@FinanzasActivity, SimboloDrawable("microfono", C_ACCENT), 26)
+            elevation = dp(6).toFloat()
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Dictar un gasto con la voz"
+            setOnClickListener { dictar() }
+        }
+        Animar.presionable(voz, 0.92f)
+        raiz.addView(voz, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = dp(96)
+            bottomMargin = dp(30)
+        })
+
         // Menú lateral con su velo
         velo = View(this).apply {
             setBackgroundColor(0xB3000000.toInt())
@@ -277,6 +317,112 @@ class FinanzasActivity : Activity() {
 
     private fun abrirAnadirYa() {
         startActivity(Intent(this, FinanzasAnadirActivity::class.java).putExtra(FinanzasAnadirActivity.EXTRA_TIPO, pestana))
+    }
+
+    // ───────────────────────── Dictar con la voz ─────────────────────────
+
+    /** Abre el reconocedor de voz del teléfono (el de Google o el que tengas). */
+    @Suppress("DEPRECATION")
+    private fun dictar() {
+        val ejemplo = if (pestana == "ingreso") "«me pagaron 40 dólares del cliente»" else "«gasté 3 dólares en pupusas»"
+        val pedir = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Locale.getDefault().language == "es") Locale.getDefault().toLanguageTag() else "es-419")
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dilo así: $ejemplo")
+        try {
+            startActivityForResult(pedir, DICTAR)
+        } catch (_: ActivityNotFoundException) {
+            avisar("Este teléfono no tiene reconocedor de voz. Instala «Google» o usa el botón «+».")
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != DICTAR || resultCode != RESULT_OK) return
+        val frase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (frase.isEmpty()) return
+        entenderFrase(frase)
+    }
+
+    /**
+     * Le pide a la laptop que entienda la frase (lo hace mejor: conoce tus categorías y tus palabras).
+     * Si no responde en un momento, la entiende el teléfono solo ([VozFinanzas]).
+     */
+    private fun entenderFrase(frase: String) {
+        if (io.isShutdown) return
+        val servidor = prefs.server
+        val token = prefs.token
+        val tipoPestana = pestana
+        io.execute {
+            var e: VozFinanzas.Entendido? = null
+            if (servidor.isNotBlank()) {
+                val r = try {
+                    Net.finanzasCambio(servidor, token, "interpretar", JSONObject().put("texto", frase).put("tipo", tipoPestana))
+                } catch (_: Exception) {
+                    null
+                }
+                val j = r?.json
+                if (r?.codigo == 200 && j != null && j.optBoolean("entendido")) {
+                    val monto = j.optLong("monto")
+                    if (monto > 0L) e = VozFinanzas.Entendido(
+                        j.optString("tipo", tipoPestana), monto, j.optString("categoria", "otros"),
+                        j.optString("nota", ""), j.optString("fecha", "").ifBlank { java.time.LocalDate.now().toString() }
+                    )
+                }
+            }
+            if (e == null) e = VozFinanzas.entender(frase, tipoPestana)
+            val listo = e
+            ui.post {
+                if (isFinishing || isDestroyed) return@post
+                if (listo == null) {
+                    AlertDialog.Builder(this)
+                        .setTitle("No encontré el monto")
+                        .setMessage("Escuché: «$frase».\n\nDi también cuánto fue, por ejemplo «gasté 3 dólares en pupusas».")
+                        .setPositiveButton("Otra vez") { _, _ -> dictar() }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                } else {
+                    confirmarDictado(frase, listo)
+                }
+            }
+        }
+    }
+
+    /** «Gasto: $3.00 · Comer fuera · Pupusas». Guardar lo anota ya; Corregir abre la pantalla de añadir ya llena. */
+    private fun confirmarDictado(frase: String, e: VozFinanzas.Entendido) {
+        val esIngreso = e.tipo == "ingreso"
+        val hoy = java.time.LocalDate.now()
+        val cuando = when (e.fecha) {
+            hoy.toString() -> "hoy"
+            hoy.minusDays(1).toString() -> "ayer"
+            else -> e.fecha
+        }
+        val lineas = buildString {
+            append(if (esIngreso) "Ingreso: " else "Gasto: ").append(dinero(e.monto)).append('\n')
+            append("Categoría: ").append(FinLocal.nombreCategoria(e.categoria)).append('\n')
+            if (e.nota.isNotBlank()) append("Nota: ").append(e.nota).append('\n')
+            append("Fecha: ").append(cuando).append("\n\n")
+            append("Escuché: «").append(frase).append("»")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (esIngreso) "¿Anoto este ingreso?" else "¿Anoto este gasto?")
+            .setMessage(lineas)
+            .setPositiveButton("Guardar") { _, _ ->
+                FinLocal.anotar(local, e.tipo, e.monto, e.categoria, e.nota, e.fecha, FinLocal.cuentaReal(this, cuenta))
+                (voz.parent as? android.view.ViewGroup)?.let { raiz ->
+                    if (Animar.activas()) RafagaTelarana.lanzar(raiz, voz.x + voz.width / 2f, voz.y + voz.height / 2f, dp(150).toFloat())
+                }
+                avisar(if (esIngreso) "Ingreso anotado" else "Gasto anotado")
+                refrescar()
+                sincronizar()
+            }
+            .setNeutralButton("Corregir") { _, _ ->
+                startActivity(FinanzasAnadirActivity.intentLleno(this, e.tipo, e.monto, e.categoria, e.nota, e.fecha))
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun irA(destino: String) {
@@ -373,6 +519,8 @@ class FinanzasActivity : Activity() {
         cuentas = d.optJSONArray("cuentas") ?: cuentas
         local.edit().putLong("cuenta", cuenta).putString("periodo", periodo).putString("moneda", moneda).apply()
         pintar()
+        revisarSentido(d)
+        FinWidget.refresh(this)
     }
 
     /**
@@ -406,7 +554,10 @@ class FinanzasActivity : Activity() {
                     repintar = true
                 }
                 // Lo que la laptop tenga que decir de lo que subió (ej. «ya usaste el 80 % del presupuesto»).
-                if (r.avisos.isNotEmpty()) Toast.makeText(this, r.avisos[0], Toast.LENGTH_LONG).show()
+                // Si el sentido arácnido acaba de avisar, no se repite lo mismo en otro aviso.
+                if (r.avisos.isNotEmpty() && System.currentTimeMillis() - ultimoSentido > 20_000L) {
+                    Toast.makeText(this, r.avisos[0], Toast.LENGTH_LONG).show()
+                }
                 if (repintar) refrescar() else pintarLinea()
                 if (otraVez) {
                     otraVez = false
@@ -463,6 +614,8 @@ class FinanzasActivity : Activity() {
     private fun pintar() {
         pintarCabecera()
         mas.visibility = if (seccion == INICIO || seccion == MOVIMIENTOS) View.VISIBLE else View.GONE
+        voz.visibility = mas.visibility
+        voz.contentDescription = if (pestana == "ingreso") "Dictar un ingreso con la voz" else "Dictar un gasto con la voz"
         mas.contentDescription = if (pestana == "ingreso") "Añadir un ingreso" else "Añadir un gasto"
         pintarLinea()
         cuerpo.removeAllViews()
@@ -610,12 +763,55 @@ class FinanzasActivity : Activity() {
             ids.add(c.optLong("id"))
             nombres.add(c.optString("nombre") + if (c.optLong("id") == cuenta) "  ✓" else "")
         }
+        nombres.add("Ajustar el saldo de ${nombreCuenta()}…")
         nombres.add("Administrar cuentas…")
         AlertDialog.Builder(this)
             .setTitle("¿Qué cuenta quieres ver?")
             .setItems(nombres.toTypedArray()) { _, i ->
-                if (i >= ids.size) irA(CUENTAS) else cambiarCuenta(ids[i])
+                when {
+                    i < ids.size -> cambiarCuenta(ids[i])
+                    i == ids.size -> ajustarSaldo(cuenta, nombreCuenta())
+                    else -> irA(CUENTAS)
+                }
             }
+            .show()
+    }
+
+    /**
+     * «En realidad tengo $X»: el saldo queda igual a lo que tienes de verdad. La diferencia se guarda como un
+     * ajuste (no es gasto ni ingreso) y tus movimientos no cambian. Funciona sin conexión.
+     */
+    private fun ajustarSaldo(id: Long, nombre: String) {
+        val actual = FinLocal.saldo(this, local, id)
+        val campo = campoDialogo("Lo que tienes de verdad, ej. 50.25", Fin.plano(actual), dinero = true).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSelectAllOnFocus(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Ajustar el saldo de $nombre")
+            .setMessage(
+                "Eco dice que tienes ${dinero(actual)}. Escribe cuánto tienes de verdad: guardo la diferencia " +
+                    "como un ajuste y tus movimientos se quedan como están."
+            )
+            .setView(cajaDialogo(campo))
+            .setPositiveButton("Ajustar") { _, _ ->
+                val v = campo.text.toString().trim().replace(',', '.').replace('\u2212', '-').toDoubleOrNull()
+                if (v == null || abs(v) > 100_000_000.0) {
+                    avisar("Escribe cuánto tienes, ej. 50.25")
+                    return@setPositiveButton
+                }
+                val objetivo = Math.round(v * 100.0)
+                val diferencia = FinLocal.ajustar(this, local, id, objetivo)
+                if (diferencia == 0L) {
+                    avisar("Ya cuadraba: tienes ${dinero(objetivo)}.")
+                } else {
+                    Toast.makeText(this, "Listo: ajusté ${dinero(diferencia, signo = true)}. Ahora tienes ${dinero(objetivo)}.", Toast.LENGTH_LONG).show()
+                    if (id != cuenta) cuenta = id
+                    refrescar()
+                    sincronizar()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
@@ -842,6 +1038,7 @@ class FinanzasActivity : Activity() {
             }
         }
         cuerpo.addView(tarjeta)
+        if (esGasto && ref == null) pintarRacha(d)
 
         // Cada categoría, con su ícono, su parte y su monto
         for (i in 0 until cats.length()) {
@@ -1010,6 +1207,158 @@ class FinanzasActivity : Activity() {
         cuerpo.addView(tarjeta, lp(top = 16))
     }
 
+    /** Tu racha de días sin pasarte de lo que puedes gastar al día, con su telaraña que crece. */
+    private fun pintarRacha(d: JSONObject) {
+        val r = d.optJSONObject("racha") ?: return
+        val diario = r.optLong("diario")
+        if (diario <= 0L) return
+        val dias = r.optInt("dias")
+        val hoy = r.optLong("hoy")
+        val pasado = r.optBoolean("pasado")
+        val fila = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Telarana.enEsquina(this@FinanzasActivity, rounded(C_SURFACE, 20, if (pasado) 0xFF5A1E22.toInt() else C_BORDER), 64)
+            setPadding(dp(12), dp(12), dp(16), dp(12))
+            isFocusable = true
+        }
+        fila.addView(TelaranaRacha(this).apply { poner(dias, pasado) }, LinearLayout.LayoutParams(dp(84), dp(84)))
+        val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        textos.addView(label("TU RACHA", 11f, if (pasado) C_REC else C_ACCENT_SOFT, medium = true).apply { letterSpacing = 0.16f })
+        val titulo = when {
+            pasado -> "Hoy te pasaste"
+            dias == 1 -> "1 día"
+            else -> "$dias días seguidos"
+        }
+        textos.addView(label(titulo, 20f, C_TEXT, medium = true), lp(top = 2))
+        val pie = when {
+            pasado -> "Llevas ${dinero(hoy)} de ${dinero(diario)}. Mañana empiezas a tejer otra."
+            hoy > 0L -> "Sin pasarte de ${dinero(diario)} al día. Hoy llevas ${dinero(hoy)}; te quedan ${dinero(diario - hoy)}."
+            else -> "Sin pasarte de ${dinero(diario)} al día. Cada día suma un anillo a tu telaraña."
+        }
+        textos.addView(label(pie, 13f, C_MUTED).apply { setLineSpacing(0f, 1.2f) }, lp(top = 4))
+        fila.addView(textos, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(14) })
+        fila.contentDescription = "Tu racha: $titulo. $pie"
+        cuerpo.addView(fila, lp(top = 12))
+    }
+
+    // ───────────────────────── Sentido arácnido ─────────────────────────
+
+    /**
+     * Revisa si algo merece el sentido arácnido: un presupuesto al 80 % o pasado, o haber gastado hoy más de lo
+     * que puedes por día. Cada aviso suena una sola vez (se recuerda en el teléfono) y se muestra el más fuerte.
+     */
+    private fun revisarSentido(d: JSONObject) {
+        if (ref != null) return
+        val hoy = d.optString("hoy").ifBlank { java.time.LocalDate.now().toString() }
+        val mes = hoy.take(7)
+        val vistos = HashSet<String>()
+        val guardados = try { JSONArray(local.getString("sentido", "[]")) } catch (_: Exception) { JSONArray() }
+        for (i in 0 until guardados.length()) {
+            val k = guardados.optString(i)
+            if (k.startsWith(mes)) vistos.add(k)          // lo de meses pasados ya no importa
+        }
+        var mensaje: String? = null
+        var fuerza = 0
+        val nuevos = ArrayList<String>()
+        val lista = d.optJSONArray("presupuestos") ?: JSONArray()
+        for (i in 0 until lista.length()) {
+            val p = lista.optJSONObject(i) ?: continue
+            val limite = p.optLong("limite")
+            if (limite <= 0L) continue
+            val gastado = p.optLong("gastado")
+            val pct = (gastado * 100 / limite).toInt()
+            val nivel = if (gastado > limite) 100 else if (pct >= 80) 80 else continue
+            val clave = "$mes|${p.optString("categoria")}|$nivel"
+            if (clave in vistos) continue
+            nuevos.add(clave)
+            if (nivel == 100) vistos.add("$mes|${p.optString("categoria")}|80")   // si ya te pasaste, el de 80 sobra
+            val texto = if (nivel == 100) "Te pasaste del tope de ${p.optString("nombre")}: ${dinero(gastado)} de ${dinero(limite)}."
+            else "Ya usaste el $pct % de ${p.optString("nombre")}: ${dinero(gastado)} de ${dinero(limite)}."
+            val f = if (nivel == 100) 3 else 2
+            if (f > fuerza) { fuerza = f; mensaje = texto }
+        }
+        val r = d.optJSONObject("racha")
+        if (r != null && r.optBoolean("pasado")) {
+            val clave = "$hoy|dia"
+            if (clave !in vistos) {
+                nuevos.add(clave)
+                if (fuerza < 1) {
+                    fuerza = 1
+                    mensaje = "Hoy ya gastaste ${dinero(r.optLong("hoy"))} y lo que puedes al día es ${dinero(r.optLong("diario"))}."
+                }
+            }
+        }
+        if (nuevos.isEmpty()) return
+        val todos = JSONArray()
+        for (k in vistos) todos.put(k)
+        for (k in nuevos) todos.put(k)
+        local.edit().putString("sentido", todos.toString()).apply()
+        val texto = mensaje ?: return
+        sentidoAracnido(texto, irAPresupuestos = fuerza >= 2)
+    }
+
+    /** Vibra con su patrón (tic, tic, tiiic), tiembla la pantalla en rojo y aparece el aviso arriba. */
+    private fun sentidoAracnido(texto: String, irAPresupuestos: Boolean) {
+        ultimoSentido = System.currentTimeMillis()
+        vibrarSentido()
+        val raiz = mas.parent as? FrameLayout ?: return
+        raiz.post { if (!isFinishing) SentidoAracnido.lanzar(raiz, raiz.width / 2f, dp(150).toFloat()) }
+        val aviso = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Telarana.enEsquina(this@FinanzasActivity, GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A0E12.toInt(), C_SURFACE)
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), C_REC)
+            }, 56)
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+            elevation = dp(12).toFloat()
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Sentido arácnido. $texto"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+        }
+        aviso.addView(label("SENTIDO ARÁCNIDO", 11f, C_REC, medium = true).apply { letterSpacing = 0.18f })
+        aviso.addView(label(texto, 15f, C_TEXT).apply { setLineSpacing(0f, 1.2f) }, lp(top = 4))
+        if (irAPresupuestos) aviso.addView(label("Toca para ver tus presupuestos", 12f, C_MUTED), lp(top = 6))
+        raiz.addView(aviso, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP).apply {
+            leftMargin = dp(16)
+            rightMargin = dp(16)
+            topMargin = dp(16)
+        })
+        val quitar = Runnable {
+            if (aviso.parent == null) return@Runnable
+            aviso.animate().alpha(0f).translationY(-dp(24).toFloat()).setDuration(220)
+                .withEndAction { (aviso.parent as? FrameLayout)?.removeView(aviso) }.start()
+        }
+        aviso.setOnClickListener {
+            quitar.run()
+            if (irAPresupuestos) irA(PRESUPUESTOS)
+        }
+        if (Animar.activas()) {
+            aviso.translationY = -dp(80).toFloat()
+            aviso.alpha = 0f
+            aviso.animate().translationY(0f).alpha(1f).setStartDelay(150).setDuration(420)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+        }
+        ui.postDelayed(quitar, 6_000)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrarSentido() {
+        val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+        else getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+        if (v == null || !v.hasVibrator()) return
+        val tiempos = longArrayOf(0, 45, 70, 45, 70, 200)
+        val fuerzas = intArrayOf(0, 140, 0, 140, 0, 255)
+        try {
+            if (v.hasAmplitudeControl()) v.vibrate(android.os.VibrationEffect.createWaveform(tiempos, fuerzas, -1))
+            else v.vibrate(android.os.VibrationEffect.createWaveform(tiempos, -1))
+        } catch (_: Exception) {
+        }
+    }
+
     // ───────────────────────── Presupuestos, metas y pagos fijos ─────────────────────────
 
     private fun pintarPresupuestos(d: JSONObject) {
@@ -1038,7 +1387,9 @@ class FinanzasActivity : Activity() {
                 contentDescription = "$nombre: ${dinero(gastado)} de ${dinero(limite)}, $pie. Toca para cambiar el tope."
                 setOnClickListener { pedirTope(p.optString("categoria"), nombre, limite) }
             }
-            fila.addView(Fin.circulo(this, p.optString("categoria"), Fin.color(p.optString("color")), 40), LinearLayout.LayoutParams(dp(40), dp(40)))
+            // Al 80 % la telaraña del símbolo se pone roja: el sentido arácnido se activa.
+            val colorSimbolo = if (pct >= 80) C_REC else Fin.color(p.optString("color"))
+            fila.addView(Fin.circulo(this, p.optString("categoria"), colorSimbolo, 40), LinearLayout.LayoutParams(dp(40), dp(40)))
             val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             textos.addView(filaDoble(nombre, "${dinero(gastado)} / ${dinero(limite)}"))
             textos.addView(progreso(pct, tono), lp(top = 6))
@@ -1170,7 +1521,7 @@ class FinanzasActivity : Activity() {
         val detalle = listOf(Fin.fechaCorta(m.optString("fecha"), hoy), nota, de, if (sinSubir) "sin subir" else "")
             .filter { it.isNotEmpty() }.joinToString(" · ")
         val texto = when (tipoMov) {
-            "ingreso" -> dinero(monto, signo = true)
+            "ingreso", "ajuste" -> dinero(monto, signo = true)
             "gasto" -> dinero(-monto)
             else -> dinero(monto)
         }
@@ -1210,8 +1561,11 @@ class FinanzasActivity : Activity() {
                 .setTitle("$nombre · $texto")
                 .setMessage(
                     (if (detalle.isNotEmpty()) "$detalle\n\n" else "") +
-                        if (editable) "¿Te equivocaste? Edítalo: cambia el monto, la categoría, la fecha o la cuenta."
-                        else "Lo apartado para una meta no se edita: bórralo y apártalo otra vez."
+                        when {
+                            editable -> "¿Te equivocaste? Edítalo: cambia el monto, la categoría, la fecha o la cuenta."
+                            tipoMov == "ajuste" -> "Un ajuste de saldo no es gasto ni ingreso: solo hace que el saldo cuadre con lo que tienes. Si lo borras, el saldo vuelve a como estaba."
+                            else -> "Lo apartado para una meta no se edita: bórralo y apártalo otra vez."
+                        }
                 )
                 .setNegativeButton("Cancelar", null)
             if (editable) {
@@ -1267,6 +1621,15 @@ class FinanzasActivity : Activity() {
                 lp(top = 1)
             )
             fila.addView(textos, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            fila.addView(label("Ajustar", 14f, C_ACCENT_SOFT, medium = true).apply {
+                gravity = Gravity.CENTER
+                minimumHeight = dp(48)
+                setPadding(dp(12), 0, dp(4), 0)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Ajustar el saldo de la cuenta $nombre"
+                setOnClickListener { ajustarSaldo(id, nombre) }
+            })
             fila.addView(label("Editar", 14f, C_ACCENT_SOFT, medium = true).apply {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(48)
