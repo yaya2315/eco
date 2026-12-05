@@ -113,6 +113,12 @@ gemini_preguntas = true
 
 Así solo sale a internet la reunión a la que le preguntas, y solo cuando le preguntas. Cada pregunta gasta un pedido del cupo gratis.
 
+**Tú eliges quién responde.** Encima de donde escribes la pregunta (en el panel y en la app) está **Responde: Gemini · Ollama**:
+- **Gemini — rápida y corta:** en segundos, directo y listo para decirlo.
+- **Ollama — larga y ordenada:** en tu laptop; tarda unos minutos, pero responde completo, con viñetas.
+
+Cada respuesta dice quién la dio («Eco · Gemini · 10:31»). Si elegiste Gemini y no pudo (sin internet o sin cupo), responde Ollama y lo verás anotado. Eco recuerda lo que elegiste.
+
 **Siempre el mejor modelo (sin importar cuánto tarde).** Por defecto Eco cambia solo a uno más rápido y peor cuando la laptop va con batería, hay mucha cola o el modelo bueno todavía no está bajado. Para que **nunca** lo haga, en `config.toml`:
 
 ```toml

@@ -179,8 +179,10 @@ object Net {
     fun chat(server: String, token: String, id: Long): Respuesta? = leer(server, token, "/api/chat?id=$id")
 
     /** Le hace una pregunta a una reunión o clase. La laptop la guarda al instante y responde aparte. */
-    fun preguntarReunion(server: String, token: String, id: Long, pregunta: String): Respuesta? =
-        enviar(server, token, "/api/chat", JSONObject().put("id", id).put("pregunta", pregunta))
+    fun preguntarReunion(server: String, token: String, id: Long, pregunta: String, motor: String? = null): Respuesta? =
+        enviar(server, token, "/api/chat", JSONObject().put("id", id).put("pregunta", pregunta).apply {
+            if (!motor.isNullOrBlank()) put("motor", motor)
+        })
 
     /** Borra la conversación con una reunión o clase (la grabación y sus notas se quedan). */
     fun borrarChat(server: String, token: String, id: Long): Boolean =

@@ -575,6 +575,8 @@ MIGRACIONES = {
                  ("cronica", "TEXT")],                      # reunión/clase contada como una charla
     "items": [("origen", "TEXT"), ("externo", "TEXT"),      # 'classroom' + id de Classroom
               ("enlace", "TEXT"), ("detalle", "TEXT")],     # link para abrirla + nombre de la clase
+    "chat_mensajes": [("motor", "TEXT"),                    # quién respondió: 'gemini' | 'ollama'
+                      ("pedido", "TEXT")],                  # a quién se lo pediste (si no pudo, respondió el otro)
 }
 
 # Índice de búsqueda para "pregúntale a Eco" (va aparte: si SQLite no trae FTS5, Eco sigue funcionando).
@@ -3990,18 +3992,25 @@ def _chat_ficha(c, its, ligera: bool | None = None) -> str:
     return "\n\n".join(partes)
 
 
-def _chat_sistema(c, ficha: str, entera: str | None) -> str:
+def _chat_sistema(c, ficha: str, entera: str | None, larga: bool = False) -> str:
     """Las instrucciones y las notas de la grabación. Siempre iguales dentro de una misma conversación (así la IA
-    puede reusar lo que ya leyó)."""
+    puede reusar lo que ya leyó). larga=True: respuesta completa y ordenada (Ollama); si no, corta (Gemini)."""
     nombre = CFG["usuario"]["nombre"]
     tipo = TIPOS_SESION.get(c["origen"], "Reunión").lower()
+    if larga:
+        forma = (f"Contesta completo y bien ordenado: empieza con la respuesta directa en una o dos frases; después los "
+                 f"detalles en viñetas cortas (cada una empieza con «- »), agrupadas por tema si hay varios; al final, si "
+                 f"aplica, lo que quedó pendiente. Hasta unas 250 palabras.")
+    else:
+        forma = (f"Contesta corto, como si él tuviera que responder ya: la respuesta directa, en el mismo tono de la "
+                 f"pregunta, lista para decirla o copiarla, y solo si ayuda una frase de detalle. Unas 60 palabras como "
+                 f"máximo; listas de 3 a 5 puntos.")
     texto = f"""Eres Eco, el asistente de {nombre}. Él grabó esta {tipo} y te pregunta sobre ella, muchas veces tal
-como alguien se lo preguntó a él. Contesta como si él tuviera que responder ya: primero la respuesta directa, en el
-mismo tono de la pregunta, lista para decirla o copiarla; después, solo si ayuda, una frase de detalle.
+como alguien se lo preguntó a él. {forma}
 Reglas: usa SOLO lo que dice esta {tipo} (notas y pedazos de transcripción); no inventes nombres, cifras ni fechas.
 La transcripción es automática: entiende la idea aunque haya palabras mal oídas y escríbelas bien. No sabes quién
 dijo cada cosa. Si de eso no se habló, dilo corto («En la {tipo} no se habló de eso») y menciona lo más cercano si lo
-hay. Listas y resúmenes, breves y ordenados (unas 100 palabras como máximo). Nunca escribas contraseñas ni números de
+hay. Nunca escribas contraseñas ni números de
 tarjeta. Español. Responde solo JSON: {{"respuesta": "...", "horas": ["21:31"]}}; en "horas", las marcas [hh:mm] de
 donde sacaste la respuesta (vacía si salió de las notas o no se habló).
 
@@ -4022,17 +4031,33 @@ def _cita(transcripcion: str, hora: str) -> str | None:
     return _recortar(trozo, 600) or None
 
 
-def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None) -> tuple[str, list[dict]]:
-    """La respuesta a una pregunta sobre una reunión o clase, y de qué parte de la grabación salió.
-    Con Gemini (gemini_preguntas) responde en segundos leyendo todo; si falla, la responde la IA de la laptop."""
-    if _gemini_para_preguntas():
+def motores_chat() -> list[dict]:
+    """Las IA que pueden responder preguntas a una reunión, para elegir en el panel y en la app."""
+    local = {"claude": "Claude", "gemini": "Gemini"}.get(str(CFG["ia"].get("proveedor")).lower(), "Ollama")
+    return [{"clave": "gemini", "nombre": "Gemini", "detalle": "Rápida y corta", "disponible": bool(_gemini_clave())},
+            {"clave": "ollama", "nombre": local, "detalle": "Larga y ordenada", "disponible": True}]
+
+
+def motor_chat(pedido: str | None = None) -> str:
+    """El motor que va a responder: el que elegiste si se puede; si no, Gemini cuando está encendido para preguntas."""
+    if pedido == "ollama" or (pedido == "gemini" and _gemini_clave()):
+        return pedido
+    return "gemini" if _gemini_para_preguntas() else "ollama"
+
+
+def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None,
+                         motor: str | None = None) -> tuple[str, list[dict], str]:
+    """La respuesta a una pregunta sobre una reunión o clase, de qué parte de la grabación salió y quién respondió.
+    Gemini responde en segundos y corto, leyendo todo; Ollama tarda más y responde largo y ordenado.
+    Si pediste Gemini y no puede (sin internet o sin cupo), responde Ollama."""
+    if motor_chat(motor) == "gemini" and time.time() >= _gemini["pausa_hasta"]:
         try:
-            return _responder_en_reunion(cid, pregunta, antes_de, con_gemini=True)
+            return (*_responder_en_reunion(cid, pregunta, antes_de, con_gemini=True), "gemini")
         except LookupError:
             raise
         except Exception as ex:
             log.warning("Gemini no pudo responder la pregunta (%s); la responde la IA de la laptop.", ex)
-    return _responder_en_reunion(cid, pregunta, antes_de, con_gemini=False)
+    return (*_responder_en_reunion(cid, pregunta, antes_de, con_gemini=False), "ollama")
 
 
 def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gemini: bool) -> tuple[str, list[dict]]:
@@ -4098,9 +4123,9 @@ def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gem
     usuario += f"Pregunta de {nombre}: {pregunta}"
 
     if con_gemini:
-        crudo = _llamar_gemini(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=600, respaldo=False)
+        crudo = _llamar_gemini(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=500, respaldo=False)
     else:
-        crudo = llamar_ia(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=400)
+        crudo = llamar_ia(_chat_sistema(c, ficha, entera, larga=True), usuario, json_mode=True, max_tokens=900)
     try:
         datos = _json_de(crudo)
         respuesta = str(datos.get("respuesta") or "").strip()
@@ -4135,7 +4160,8 @@ def _chat_mensaje_json(f) -> dict:
     except ValueError:
         citas = []
     return {"id": f["id"], "rol": f["rol"], "texto": f["texto"], "estado": f["estado"], "citas": citas,
-            "hora": datetime.fromisoformat(f["creado"]).strftime("%H:%M")}
+            "hora": datetime.fromisoformat(f["creado"]).strftime("%H:%M"),
+            "motor": f["motor"], "pedido": f["pedido"]}
 
 
 def _chat_soltar_viejos(cid: int) -> None:
@@ -4168,12 +4194,14 @@ def chat_conversacion(cid: int) -> dict | None:
         "mensajes": mensajes,
         "pensando": any(m["estado"] == "pensando" for m in mensajes),
         "sugerencias": _chat_sugerencias(c) if hay_algo and not mensajes else [],
+        "motores": motores_chat(),
+        "motor": motor_chat(),          # el que viene elegido si no eliges otro
         # La laptop está transcribiendo o analizando otra grabación: la respuesta va a tardar más.
         "ocupada": bool(ESTADO.get("procesando")) or COLA.qsize() > 0,
     }
 
 
-def chat_preguntar(cid: int, pregunta: str) -> dict:
+def chat_preguntar(cid: int, pregunta: str, motor: str | None = None) -> dict:
     """Guarda tu pregunta y deja a Eco respondiendo aparte (en CPU puede tardar un par de minutos)."""
     _chat_soltar_viejos(cid)
     ahora_iso = ahora().isoformat(timespec="seconds")
@@ -4185,28 +4213,30 @@ def chat_preguntar(cid: int, pregunta: str) -> dict:
             raise ChatOcupado()
         con.execute("INSERT INTO chat_mensajes(captura_id, rol, texto, estado, creado) VALUES(?,?,?,?,?)",
                     (cid, "yo", pregunta, "listo", ahora_iso))
-        mid = con.execute("INSERT INTO chat_mensajes(captura_id, rol, texto, estado, creado) VALUES(?,?,?,?,?)",
-                          (cid, "eco", "", "pensando", ahora_iso)).lastrowid
+        motor = motor_chat(motor)
+        mid = con.execute("INSERT INTO chat_mensajes(captura_id, rol, texto, estado, creado, pedido) VALUES(?,?,?,?,?,?)",
+                          (cid, "eco", "", "pensando", ahora_iso, motor)).lastrowid
     _chat_activos.add(mid)
-    threading.Thread(target=_chat_responder, args=(cid, mid, pregunta), name="chat", daemon=True).start()
+    threading.Thread(target=_chat_responder, args=(cid, mid, pregunta, motor), name="chat", daemon=True).start()
     return chat_conversacion(cid) or {"ok": False}
 
 
-def _chat_responder(cid: int, mid: int, pregunta: str) -> None:
+def _chat_responder(cid: int, mid: int, pregunta: str, motor: str | None = None) -> None:
     t0 = time.time()
+    usado = None
     try:
         with _de_fondo(), _chat_lock:
-            texto, citas = responder_en_reunion(cid, pregunta, antes_de=mid)
+            texto, citas, usado = responder_en_reunion(cid, pregunta, antes_de=mid, motor=motor)
         estado = "listo"
-        log.info("Chat: respondí una pregunta sobre la grabación #%d en %.0f s", cid, time.time() - t0)
+        log.info("Chat: %s respondió una pregunta sobre la grabación #%d en %.0f s", usado, cid, time.time() - t0)
     except Exception as ex:
         log.warning("Chat: no pude responder sobre la grabación #%d (%s)", cid, ex)
         texto, citas, estado = ("No pude responder ahora. Revisa que Ollama esté encendido en la laptop y vuelve a "
                                 "preguntar."), [], "error"
     try:
         with closing(db()) as con, con:   # si borraste la conversación mientras tanto, no pasa nada
-            con.execute("UPDATE chat_mensajes SET texto=?, estado=?, citas=? WHERE id=? AND estado='pensando'",
-                        (texto, estado, json.dumps(citas, ensure_ascii=False) if citas else None, mid))
+            con.execute("UPDATE chat_mensajes SET texto=?, estado=?, citas=?, motor=? WHERE id=? AND estado='pensando'",
+                        (texto, estado, json.dumps(citas, ensure_ascii=False) if citas else None, usado, mid))
     finally:
         _chat_activos.discard(mid)
 
@@ -7188,7 +7218,8 @@ p{{margin:0;color:#A3A3BA}}a{{display:inline-block;margin-top:24px;color:#B8AEFF
                 if not pregunta:
                     return self._json(400, {"ok": False, "error": "Escribe una pregunta."})
                 try:
-                    return self._json(200, chat_preguntar(cid, pregunta))
+                    motor = str(datos.get("motor") or "") if datos.get("motor") in ("gemini", "ollama") else None
+                    return self._json(200, chat_preguntar(cid, pregunta, motor))
                 except LookupError:
                     return self._json(404, {"ok": False, "error": "Esa grabación ya no existe."})
                 except ChatOcupado:

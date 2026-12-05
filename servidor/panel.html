@@ -1060,6 +1060,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   background: var(--surface-2); color: var(--text); font-size: var(--t-sm); cursor: pointer; transition: border-color .15s, background-color .15s;
 }
 .reu-sugerencia:hover { border-color: #3E3E46; background: var(--surface-3); }
+.reu-motor { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4) 0; border-top: 1px solid var(--line); }
+.reu-motor-titulo { color: var(--faint); font-size: var(--t-xs); }
+.reu-motor .modos button { display: inline-flex; align-items: baseline; gap: 6px; }
+.reu-motor .modos button span { font-weight: 400; color: var(--faint); }
+.reu-motor .modos button[aria-pressed="true"] span { color: var(--muted); }
+.reu-motor .modos button:disabled { opacity: .45; cursor: default; }
+.reu-motor:not([hidden]) + .reu-escribir { border-top: 0; padding-top: var(--s2); }
+.reu-quien { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; }
+.reu-quien.gemini { border-color: rgba(226, 52, 59, 0.45); color: var(--text); }
 .reu-escribir { display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s3) var(--s4) 0; border-top: 1px solid var(--line); }
 .reu-escribir textarea {
   flex: 1 1 auto; min-height: 48px; max-height: 168px; resize: none; padding: 12px var(--s4); border-radius: 24px;
@@ -1088,6 +1097,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .reu-mensajes { padding: var(--s4); }
   .reu-msg { max-width: 92%; }
   .reu-nota { padding-inline: var(--s4); }
+  .reu-motor-titulo { display: none; }
+  .reu-motor .modos button span { display: none; }
 }
 /* Computadora: todo a la vista; solo la lista y los mensajes bajan por dentro. */
 @media (min-width: 1100px) and (min-height: 600px) {
@@ -1309,6 +1320,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <div class="reu-mensajes" id="reu-mensajes" aria-live="polite">
           <div class="reu-elegir"><strong>Elige una reunión o clase</strong><p>A la izquierda están tus grabaciones. Elige una y pregúntale lo que quieras: Eco busca en lo que se dijo y te responde.</p></div>
         </div>
+        <div class="reu-motor" id="reu-motor" role="group" aria-label="Quién responde" hidden></div>
         <form class="reu-escribir" id="reu-form" autocomplete="off">
           <label class="oculto" for="reu-pregunta">Tu pregunta</label>
           <textarea id="reu-pregunta" rows="1" maxlength="600" placeholder="Escribe tu pregunta…" enterkeyhint="send" disabled></textarea>
@@ -3369,7 +3381,7 @@ addEventListener("resize", () => {
    La pregunta se guarda en la laptop y Eco responde aparte (en CPU tarda un poco): esta página pregunta cada
    pocos segundos hasta que llega. La conversación es la misma que ves en la app del teléfono. */
 const reu = { filtro: "todas", lista: [], procesando: [], abierta: null, conv: null, firma: "", carga: 0,
-  espera: null, reloj: null, desde: new Map(), estabaPensando: false };
+  espera: null, reloj: null, desde: new Map(), estabaPensando: false, motor: guardado.leer("eco-reu-motor") };
 const MARCA_ECO = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="#E2343B" stroke-opacity=".6" stroke-width="1.5"/><circle cx="10" cy="10" r="5" fill="none" stroke="#EDEDEF" stroke-width="1.6"/><circle cx="10" cy="10" r="2" fill="#E2343B"/></svg>';
 const ICONO_PREGUNTAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.5M12 16.5h.01"/></svg>';
 reu.filtro = guardado.leer("eco-reu-filtro") || "todas";
@@ -3476,11 +3488,35 @@ async function cargarChat(abajo = false) {
   }
 }
 
+/** Nombre de quien responde (Gemini u Ollama), como lo manda la laptop. */
+function nombreMotor(clave) {
+  return (reu.conv?.motores || []).find((x) => x.clave === clave)?.nombre || (clave === "gemini" ? "Gemini" : clave ? "Ollama" : "");
+}
+function quienHTML(clave) {
+  return clave ? ` · <span class="reu-quien${clave === "gemini" ? " gemini" : ""}">${esc(nombreMotor(clave))}</span>` : "";
+}
+
+/** El que está elegido: el tuyo si sigue disponible; si no, el que propone la laptop. */
+function motorReu() {
+  const lista = reu.conv?.motores || [];
+  return lista.some((x) => x.clave === reu.motor && x.disponible) ? reu.motor : reu.conv?.motor || "ollama";
+}
+
+function pintarMotorReu() {
+  const caja = $("reu-motor"), lista = (reu.conv?.motores || []);
+  caja.hidden = !reu.abierta || !reu.conv || !lista.length;
+  if (caja.hidden) return;
+  const elegido = motorReu();
+  caja.innerHTML = `<span class="reu-motor-titulo">Responde</span><div class="modos">${lista.map((x) =>
+    `<button type="button" data-motor="${esc(x.clave)}" aria-pressed="${x.clave === elegido}"${x.disponible ? ` title="${esc(x.detalle)}"` : ' disabled title="Falta la clave de Gemini en config.toml"'}>
+      ${esc(x.nombre)}<span>${esc(x.detalle)}</span></button>`).join("")}</div>`;
+}
+
 function mensajeReuHTML(m) {
   if (m.rol === "yo") return `<div class="reu-msg de-yo"><span class="oculto">Tú preguntaste: </span>${esc(m.texto)}</div>`;
   if (m.estado === "pensando") {
     if (!reu.desde.has(m.id)) reu.desde.set(m.id, Date.now());
-    return `<div class="reu-msg de-eco reu-pensando"><p class="reu-firma">${MARCA_ECO}Eco</p>
+    return `<div class="reu-msg de-eco reu-pensando"><p class="reu-firma">${MARCA_ECO}Eco${quienHTML(m.pedido)}</p>
       <div class="reu-burbuja"><span class="reu-puntos" aria-hidden="true"><i></i><i></i><i></i></span>
       <span>Buscando en la grabación… <span class="reu-reloj" data-mid="${m.id}"></span></span></div></div>`;
   }
@@ -3490,7 +3526,8 @@ function mensajeReuHTML(m) {
   const acciones = m.estado === "error"
     ? `<button type="button" class="reu-boton" data-reintentar="${m.id}">Volver a preguntar</button>`
     : `${citas}<button type="button" class="reu-boton" data-copiar="${m.id}">Copiar</button>`;
-  return `<div class="reu-msg de-eco${m.estado === "error" ? " con-error" : ""}"><p class="reu-firma">${MARCA_ECO}Eco · ${esc(m.hora)}</p>
+  const cambio = m.pedido === "gemini" && m.motor && m.motor !== "gemini" ? " · Gemini no respondió" : "";
+  return `<div class="reu-msg de-eco${m.estado === "error" ? " con-error" : ""}"><p class="reu-firma">${MARCA_ECO}Eco${quienHTML(m.motor)} · ${esc(m.hora)}${cambio}</p>
     <div class="reu-burbuja">${esc(m.texto)}</div><div class="reu-acciones-msg">${acciones}</div>${textos}</div>`;
 }
 
@@ -3509,6 +3546,7 @@ function pintarChat(abajo = false) {
   $("reu-borrar").hidden = !abierta || !c.mensajes.length;
   $("reu-pregunta").disabled = !abierta;
   if (!abierta) {
+    $("reu-motor").hidden = true;
     $("reu-tipo").innerHTML = "";
     $("reu-chat-titulo").textContent = "Pregúntale a una grabación";
     $("reu-meta").textContent = "";
@@ -3521,7 +3559,8 @@ function pintarChat(abajo = false) {
   $("reu-tipo").innerHTML = r.tipo === "clase" ? ICONO.clase + "Clase" : ICONO.reunion + "Reunión";
   $("reu-chat-titulo").textContent = r.titulo;
   $("reu-meta").textContent = [reuFecha(r.fecha_iso, r.fecha), r.hora, r.duracion ? reuDuracion(r.duracion) : ""].filter(Boolean).join(" · ");
-  const firma = JSON.stringify(c.mensajes.map((m) => [m.id, m.estado, m.texto.length])) + (c.sugerencias || []).join("|");
+  pintarMotorReu();
+  const firma = JSON.stringify(c.mensajes.map((m) => [m.id, m.estado, m.texto.length, m.motor])) + (c.sugerencias || []).join("|");
   if (firma !== reu.firma) {
     const cerca = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 160;
     reu.firma = firma;
@@ -3530,10 +3569,12 @@ function pintarChat(abajo = false) {
   }
   $("reu-enviar").disabled = c.pensando || !$("reu-pregunta").value.trim();
   const nota = $("reu-nota");
-  nota.classList.toggle("aviso", Boolean(c.pensando && c.ocupada));
+  const piensaGemini = c.pensando && c.mensajes.at(-1)?.pedido === "gemini";
+  nota.classList.toggle("aviso", Boolean(c.pensando && c.ocupada && !piensaGemini));
   nota.textContent = c.pensando
-    ? (c.ocupada ? "Tu laptop está transcribiendo otra grabación: esta respuesta va a tardar más de lo normal."
-                 : "La IA de tu laptop está leyendo la grabación; suele tardar uno o dos minutos.")
+    ? (piensaGemini ? "Gemini está leyendo la grabación completa; tarda unos segundos."
+      : c.ocupada ? "Tu laptop está transcribiendo otra grabación: esta respuesta va a tardar más de lo normal."
+      : "Ollama está leyendo la grabación en tu laptop; una respuesta larga tarda unos minutos.")
     : r.transcripcion ? (matchMedia("(pointer: coarse)").matches ? "Eco responde con lo que se dijo en la grabación." : "Enter para preguntar · Shift + Enter para otra línea")
     : "Esta grabación no guardó lo que se dijo: Eco responde con el resumen y las notas.";
   clearInterval(reu.reloj);
@@ -3553,13 +3594,14 @@ async function preguntarReu(texto) {
   const id = reu.abierta, campo = $("reu-pregunta");
   campo.value = ""; altoReu();
   // Se ve al instante; la laptop confirma enseguida y responde aparte.
+  const motor = motorReu();
   reu.conv.mensajes.push({ id: -1, rol: "yo", texto, estado: "listo", citas: [], hora: "" },
-                         { id: -2, rol: "eco", texto: "", estado: "pensando", citas: [], hora: "" });
+                         { id: -2, rol: "eco", texto: "", estado: "pensando", citas: [], hora: "", pedido: motor });
   reu.conv.pensando = true; reu.conv.sugerencias = [];
   reu.desde.set(-2, Date.now());
   pintarChat(true);
   try {
-    const c = await enviarJSON("/api/chat", { id, pregunta: texto });
+    const c = await enviarJSON("/api/chat", { id, pregunta: texto, motor });
     if (id !== reu.abierta) return;
     reu.desde.forEach((t, k) => { if (k === -2) { const nuevo = c.mensajes.at(-1); if (nuevo) reu.desde.set(nuevo.id, t); } });
     reu.conv = c; reu.estabaPensando = true;
@@ -3581,6 +3623,14 @@ function altoReu() {
 }
 
 $("reu-form").addEventListener("submit", (ev) => { ev.preventDefault(); preguntarReu($("reu-pregunta").value); });
+$("reu-motor").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-motor]");
+  if (!b || b.disabled) return;
+  reu.motor = b.dataset.motor;
+  guardado.poner("eco-reu-motor", reu.motor);
+  pintarMotorReu();
+  $("reu-pregunta").focus();
+});
 $("reu-pregunta").addEventListener("input", altoReu);
 $("reu-pregunta").addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); preguntarReu($("reu-pregunta").value); }
