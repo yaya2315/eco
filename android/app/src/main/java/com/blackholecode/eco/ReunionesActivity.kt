@@ -131,7 +131,12 @@ class ReunionesActivity : Activity() {
         val pedido = tipo
         io.execute {
             val r = Net.reuniones(prefs.server, prefs.token, pedido)
-            ui.post { if (mia == carga && !isFinishing) pintarLista(r) }
+            ui.post {
+                if (mia == carga && !isFinishing) {
+                    pintarLista(r)
+                    Animar.entrar(col)
+                }
+            }
         }
     }
 
@@ -283,7 +288,12 @@ class ReunionesActivity : Activity() {
         io.execute {
             val r = Net.reunion(prefs.server, prefs.token, id = id)
             // Al volver del chat sin conexión, se deja lo que ya estaba en pantalla.
-            ui.post { if (mia == carga && !isFinishing && !(silencioso && r?.json == null)) pintarDetalle(r) }
+            ui.post {
+                if (mia == carga && !isFinishing && !(silencioso && r?.json == null)) {
+                    pintarDetalle(r)
+                    if (!silencioso) Animar.entrar(col)
+                }
+            }
         }
     }
 
@@ -423,7 +433,7 @@ class ReunionesActivity : Activity() {
 
     private fun tarjeta() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(C_SURFACE, 20, C_BORDER)
+        background = Telarana.enEsquina(this@ReunionesActivity, rounded(C_SURFACE, 20, C_BORDER))
         setPadding(dp(18), dp(16), dp(18), dp(16))
     }
 

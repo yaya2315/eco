@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo de Eco: negro, un humo rojo tenue arriba a la izquierda y dos telarañas finas en las esquinas.
+<!-- Fondo de Eco: negro, humo rojo arriba a la izquierda y abajo a la derecha, y dos telarañas en las esquinas.
      Se queda quieto mientras bajas (la vista lo dibuja fijo). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
@@ -11,9 +11,16 @@
         <shape android:shape="rectangle">
             <gradient android:type="radial" android:gradientRadius="62%"
                 android:centerX="0.14" android:centerY="0.08"
-                android:startColor="#38E2343B" android:centerColor="#148E141B" android:endColor="#00070708" />
+                android:startColor="#5CE2343B" android:centerColor="#228E141B" android:endColor="#00070708" />
         </shape>
     </item>
-    <item android:gravity="top|end" android:width="230dp" android:height="230dp" android:drawable="@drawable/telarana_arriba" />
-    <item android:gravity="bottom|start" android:width="170dp" android:height="170dp" android:drawable="@drawable/telarana_abajo" />
+    <item android:gravity="bottom|end" android:width="380dp" android:height="380dp">
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="60%"
+                android:centerX="0.9" android:centerY="0.92"
+                android:startColor="#38E2343B" android:centerColor="#128E141B" android:endColor="#00070708" />
+        </shape>
+    </item>
+    <item android:gravity="top|end" android:width="280dp" android:height="280dp" android:drawable="@drawable/telarana_arriba" />
+    <item android:gravity="bottom|start" android:width="220dp" android:height="220dp" android:drawable="@drawable/telarana_abajo" />
 </layer-list>

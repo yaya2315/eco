@@ -617,6 +617,8 @@ class MainActivity : Activity() {
         v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(90).withEndAction {
             v.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
         }.start()
+        // ¡Fiu! Una telaraña sale disparada del botón.
+        (v.parent as? android.view.ViewGroup)?.let { RafagaTelarana.lanzar(it, v.x + v.width / 2f, v.y + v.height / 2f, it.width / 2f) }
         EcoService.send(this, EcoService.ACTION_SAVE)
         ui.postDelayed({ render() }, 150)
     }
@@ -780,6 +782,8 @@ class MainActivity : Activity() {
             col,
             FrameLayout.LayoutParams(if (wide) dp(560) else MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)
         )
+        // Una araña colgando de su hilo, arriba a la derecha (se va al bajar).
+        frame.addView(AranaColgante(this, 70f), FrameLayout.LayoutParams(dp(64), dp(128), Gravity.TOP or Gravity.END).apply { marginEnd = dp(36) })
 
         // Igual que en el panel de la laptop: arriba eliges Eco o Finanzas.
         col.addView(
@@ -811,6 +815,7 @@ class MainActivity : Activity() {
         col.addView(row, lp(top = 4))
 
         col.addView(buildSections(), lp(top = 24))
+        Animar.entrar(col)
         return scroll
     }
 
@@ -1037,6 +1042,23 @@ class MainActivity : Activity() {
             }
         }
         val size = dp(184)
+        // Una telaraña grande que gira muy despacio detrás del botón, y el humo que respira.
+        val humo = View(this).apply {
+            background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(118).toFloat()
+                colors = intArrayOf(0x40E2343B, 0x148E141B, 0x00070708)
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        stage.addView(humo, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        Animar.respirar(humo, 0.35f, 1f, 2_600)
+        val red = View(this).apply {
+            background = TelaranaDrawable(0x24FFFFFF, dp(1).toFloat(), 12)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        stage.addView(red, FrameLayout.LayoutParams(dp(236), dp(236), Gravity.CENTER))
+        Animar.girar(red, 90_000)
         halo = View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(C_ACCENT) }
             alpha = 0f
@@ -1055,8 +1077,17 @@ class MainActivity : Activity() {
             textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), face, mask)
-            elevation = dp(4).toFloat()
+            // La cara del botón lleva su propia telaraña, como un traje.
+            background = RippleDrawable(
+                ColorStateList.valueOf(0x40FFFFFF),
+                android.graphics.drawable.LayerDrawable(arrayOf<Drawable>(face, TelaranaDrawable(0x2EFFFFFF, dp(1).toFloat(), 12))),
+                mask
+            )
+            elevation = dp(12).toFloat()
+            if (Build.VERSION.SDK_INT >= 28) {
+                outlineSpotShadowColor = C_ACCENT
+                outlineAmbientShadowColor = C_ACCENT
+            }
             isClickable = true
             isFocusable = true
             contentDescription = "Guardar momento"
@@ -1736,7 +1767,7 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(C_SURFACE, 20, C_BORDER)
+        background = Telarana.enEsquina(this@MainActivity, rounded(C_SURFACE, 20, C_BORDER))
         setPadding(dp(18), dp(18), dp(18), dp(18))
     }
 
@@ -1748,6 +1779,7 @@ class MainActivity : Activity() {
         val bg = if (primary) rounded(0xFFECECEE.toInt(), 14) else rounded(C_SURFACE_2, 14, C_BORDER)
         b.background = ripple(bg, 14)
         b.setTextColor(if (primary) 0xFF0A0A0B.toInt() else C_TEXT)
+        Animar.presionable(b)
     }
 
     private fun button(text: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {

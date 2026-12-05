@@ -256,8 +256,10 @@ class FinanzasAnadirActivity : Activity() {
             background = Fin.ripple(this@FinanzasAnadirActivity, rounded(0xFFECECEE.toInt(), 28), 28)
             setTextColor(0xFF0A0A0B.toInt())
             setOnClickListener { anadir() }
+            Animar.presionable(this)
         }
         col.addView(botonAnadir, lp(top = 24))
+        Animar.entrar(col)
 
         pintarPestanas()
         pintarCuenta()
@@ -394,7 +396,9 @@ class FinanzasAnadirActivity : Activity() {
                 pintarCategorias()
             }
         }
-        celda.addView(Fin.circulo(this, clave, Fin.color(c.optString("color")), 56), LinearLayout.LayoutParams(dp(56), dp(56)))
+        celda.addView(Fin.circulo(this, clave, Fin.color(c.optString("color")), 56).apply {
+            if (activa) Animar.brotar(this)
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
         celda.addView(label(nombre, 13f, if (activa) C_TEXT else C_MUTED, medium = activa).apply {
             gravity = Gravity.CENTER
             maxLines = 2

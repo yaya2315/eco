@@ -262,6 +262,7 @@ class PendientesActivity : Activity() {
         }
         pintarChips(cuentas, total)
         pintarLista()
+        Animar.entrar(lista)
     }
 
     private fun hayMarcadosEn(grupo: String): Boolean {
@@ -544,7 +545,7 @@ class PendientesActivity : Activity() {
 
     private fun tarjeta() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(C_SURFACE, 20, C_BORDER)
+        background = Telarana.enEsquina(this@PendientesActivity, rounded(C_SURFACE, 20, C_BORDER))
         setPadding(dp(16), dp(16), dp(16), dp(14))
     }
 

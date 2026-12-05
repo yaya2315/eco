@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 
 /**
  * Lo que comparten las pantallas de Finanzas (y el selector «Eco | Finanzas» de la pantalla principal):
- * colores, el ícono de cada categoría, cómo se escribe el dinero y los dos gráficos, que se dibujan a mano
+ * colores, el símbolo de cada categoría, cómo se escribe el dinero y los dos gráficos, que se dibujan a mano
  * (sin librerías). Los datos (la copia guardada en el teléfono y lo que espera para subir) están en [FinLocal].
  */
 internal object Fin {
@@ -49,25 +49,13 @@ internal object Fin {
 
     val MESES = arrayOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-    private val ICONOS = mapOf(
-        "comida" to "🛒", "restaurantes" to "🍔", "transporte" to "🚌", "educacion" to "🎓", "salud" to "💊",
-        "trabajo" to "💼", "tecnologia" to "💻", "suscripciones" to "📺", "hogar" to "🏠", "ropa" to "👕",
-        "ocio" to "🎮", "regalos" to "🎁", "recargas" to "📱", "deudas" to "💳", "publicidad" to "📣",
-        "impuestos" to "📄", "otros" to "✨", "ahorro" to "🐷",
-        "clientes" to "🤝", "sueldo" to "💵", "mesada" to "👪", "ventas" to "🛍", "regalo" to "🎁",
-        "reembolso" to "🔄", "otros_ingresos" to "✨",
-    )
-
-    /** El dibujito de una categoría (va dentro de un círculo de su color; el nombre siempre va escrito). */
-    fun icono(clave: String): String = ICONOS[clave] ?: "✨"
-
     /** Centavos → "$1,486.00" (con signo: "+$450.00" o "−$38.40"). */
     fun dinero(c: Long, moneda: String, signo: Boolean = false): String {
         val n = String.format(Locale.US, "%,.2f", abs(c) / 100.0)
         return (if (c < 0) "−" else if (signo && c > 0) "+" else "") + moneda + n
     }
 
-    /** Para encima de las barras: 30800 → "308", 131538 → "1.3k". */
+    /** Para encima de la línea: 30800 → "308", 131538 → "1.3k". */
     fun dineroCorto(c: Long): String {
         val n = c / 100.0
         return when {
@@ -81,7 +69,20 @@ internal object Fin {
     /** Centavos como se escriben en un campo: 2500 → "25.00". */
     fun plano(c: Long): String = String.format(Locale.US, "%.2f", c / 100.0)
 
-    fun color(hex: String): Int = try { Color.parseColor(hex) } catch (_: Exception) { C_FAINT }
+    /** El color de una categoría, apagado un 35 % hacia el gris (igual que en el panel) para que conviva con los negros. */
+    fun color(hex: String): Int = tono(try { Color.parseColor(hex) } catch (_: Exception) { C_FAINT })
+
+    fun tono(c: Int): Int = mezclar(c, 110, 110, 118, 0.35f)
+
+    /** El mismo color, más claro (para el símbolo dentro de su círculo). */
+    fun aclarar(c: Int, f: Float): Int = mezclar(c, 255, 255, 255, f)
+
+    private fun mezclar(c: Int, r: Int, g: Int, b: Int, f: Float): Int = Color.argb(
+        Color.alpha(c),
+        (Color.red(c) * (1 - f) + r * f).roundToInt(),
+        (Color.green(c) * (1 - f) + g * f).roundToInt(),
+        (Color.blue(c) * (1 - f) + b * f).roundToInt(),
+    )
 
     /** La fecha de hoy menos esos días, como "2026-11-13". */
     fun isoHace(dias: Int): String {
@@ -120,14 +121,9 @@ internal object Fin {
         if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    /** El círculo de color con el ícono de una categoría. */
-    fun circulo(c: Context, clave: String, color: Int, lado: Int): TextView = label(c, icono(clave), lado * 0.42f, BLANCO).apply {
-        gravity = Gravity.CENTER
-        includeFontPadding = false
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
+    /** El círculo de una categoría con su símbolo (dibujado por Eco; el nombre siempre va escrito al lado). */
+    fun circulo(c: Context, clave: String, color: Int, lado: Int): View = View(c).apply {
+        background = SimboloDrawable(clave, color)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -159,87 +155,3 @@ internal object Fin {
     }
 }
 
-/** La dona de gastos (o ingresos) por categoría: un arco por categoría, con un huequito entre uno y otro. */
-internal class DonaView(context: Context) : View(context) {
-    private val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val caja = RectF()
-    private var colores = IntArray(0)
-    private var partes = FloatArray(0)
-
-    fun poner(colores: IntArray, partes: FloatArray) {
-        this.colores = colores
-        this.partes = partes
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val lado = minOf(width, height).toFloat()
-        if (lado <= 0f || partes.isEmpty()) return
-        val grosor = lado * 0.15f
-        pincel.strokeWidth = grosor
-        val margen = grosor / 2f + 1f
-        val izquierda = (width - lado) / 2f
-        val arriba = (height - lado) / 2f
-        caja.set(izquierda + margen, arriba + margen, izquierda + lado - margen, arriba + lado - margen)
-        val hueco = if (partes.size > 1) 2.5f else 0f
-        var inicio = -90f
-        for (i in partes.indices) {
-            val barrido = partes[i] * 360f
-            pincel.color = if (i < colores.size) colores[i] else Color.GRAY
-            canvas.drawArc(caja, inicio + hueco / 2f, maxOf(0.5f, barrido - hueco), false, pincel)
-            inicio += barrido
-        }
-    }
-}
-
-/** Las barras de gasto por día, semana o mes; la del periodo que estás viendo va en violeta. */
-internal class BarrasView(context: Context) : View(context) {
-    private val barra = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val forma = RectF()
-    private var etiquetas = arrayOf<String>()
-    private var valores = LongArray(0)
-    private var textos = arrayOf<String>()
-    private var actual = -1
-
-    fun poner(etiquetas: Array<String>, valores: LongArray, textos: Array<String>, actual: Int) {
-        this.etiquetas = etiquetas
-        this.valores = valores
-        this.textos = textos
-        this.actual = actual
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val n = valores.size
-        if (n == 0 || width <= 0 || height <= 0) return
-        val d = resources.displayMetrics.density
-        letra.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics)
-        val renglon = letra.textSize * 1.7f
-        val base = height - renglon              // donde se apoyan las barras
-        val techo = renglon                      // lugar para el número de arriba
-        var maximo = 1L
-        for (v in valores) if (v > maximo) maximo = v
-        val paso = width.toFloat() / n
-        val ancho = minOf(paso * 0.62f, 34f * d)
-        val radio = 4f * d
-        for (i in 0 until n) {
-            val cx = paso * i + paso / 2f
-            val alto = if (valores[i] > 0L) maxOf(3f * d, (base - techo) * (valores[i].toFloat() / maximo.toFloat())) else 0f
-            val esActual = i == actual
-            if (alto > 0f) {
-                barra.color = if (esActual) Fin.C_ACCENT else Fin.C_BARRA
-                forma.set(cx - ancho / 2f, base - alto, cx + ancho / 2f, base)
-                canvas.drawRoundRect(forma, radio, radio, barra)
-                // La base va recta: solo la punta de arriba es redondeada.
-                canvas.drawRect(cx - ancho / 2f, base - minOf(alto, radio), cx + ancho / 2f, base, barra)
-            }
-            letra.color = if (esActual) Fin.C_TEXT else Fin.C_FAINT
-            letra.isFakeBoldText = esActual
-            if (i < etiquetas.size) canvas.drawText(etiquetas[i], cx, height - renglon * 0.3f, letra)
-            if (i < textos.size && textos[i].isNotEmpty()) canvas.drawText(textos[i], cx, base - alto - 5f * d, letra)
-        }
-    }
-}

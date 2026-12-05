@@ -84,8 +84,8 @@ class FinanzasActivity : Activity() {
             "mes" to "el mes anterior", "anio" to "el año anterior"
         )
         private val SERIE = mapOf(
-            "dia" to "GASTOS · ÚLTIMOS 7 DÍAS", "semana" to "GASTOS · ÚLTIMAS 6 SEMANAS",
-            "mes" to "GASTOS · ÚLTIMOS 6 MESES", "anio" to "GASTOS · MES POR MES"
+            "dia" to "ÚLTIMOS 7 DÍAS", "semana" to "ÚLTIMAS 6 SEMANAS",
+            "mes" to "ÚLTIMOS 6 MESES", "anio" to "MES POR MES"
         )
     }
 
@@ -116,6 +116,7 @@ class FinanzasActivity : Activity() {
     private var sincronizando = false
     private var otraVez = false                  // pidieron sincronizar mientras ya había una en curso
     private var cuentaQuerida = 0L               // la cuenta recién creada: se abre en cuanto baja de la laptop
+    private var saldoVisto: Long? = null         // el saldo que ya se mostró: si cambia, el número cuenta hasta el nuevo
 
     /** Mientras la pantalla está abierta, cada medio minuto se sube lo de aquí y se baja lo nuevo de la laptop. */
     private val pulso = object : Runnable {
@@ -185,18 +186,20 @@ class FinanzasActivity : Activity() {
         )
         scroll.addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         raiz.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Una araña colgando de su hilo, arriba a la derecha (se va al bajar).
+        frame.addView(AranaColgante(this, 40f), FrameLayout.LayoutParams(dp(64), dp(96), Gravity.TOP or Gravity.END).apply { marginEnd = dp(28) })
 
         // Igual que en el panel de la laptop: arriba eliges Eco o Finanzas.
         col.addView(Fin.selector(this, enFinanzas = true) { salir() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
 
         cabecera = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1A0C0E.toInt(), C_SURFACE)
+            background = Telarana.enEsquina(this@FinanzasActivity, GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A0D10.toInt(), C_SURFACE)
             ).apply {
                 cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), C_BORDER)
-            }
+                setStroke(dp(1), 0xFF3A1A1D.toInt())
+            }, 110)
             setPadding(dp(8), dp(8), dp(8), 0)
         }
         col.addView(cabecera, lp(top = 16))
@@ -216,11 +219,15 @@ class FinanzasActivity : Activity() {
         mas = label("+", 32f, Fin.BLANCO).apply {
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = Fin.ripple(this@FinanzasActivity, GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(C_ACCENT)
-            }, 32)
-            elevation = dp(4).toFloat()
+            background = Fin.ripple(this@FinanzasActivity, android.graphics.drawable.LayerDrawable(arrayOf<Drawable>(
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(C_ACCENT, 0xFF8E141B.toInt())).apply { shape = GradientDrawable.OVAL },
+                TelaranaDrawable(0x38FFFFFF, dp(1).toFloat(), 10),
+            )), 32)
+            elevation = dp(10).toFloat()
+            if (Build.VERSION.SDK_INT >= 28) {
+                outlineSpotShadowColor = C_ACCENT
+                outlineAmbientShadowColor = C_ACCENT
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { abrirAnadir() }
@@ -259,6 +266,16 @@ class FinanzasActivity : Activity() {
     }
 
     private fun abrirAnadir() {
+        val raiz = mas.parent as? android.view.ViewGroup
+        if (raiz != null && Animar.activas()) {
+            RafagaTelarana.lanzar(raiz, mas.x + mas.width / 2f, mas.y + mas.height / 2f, dp(170).toFloat())
+            mas.postDelayed({ if (!isFinishing) abrirAnadirYa() }, 230)
+        } else {
+            abrirAnadirYa()
+        }
+    }
+
+    private fun abrirAnadirYa() {
         startActivity(Intent(this, FinanzasAnadirActivity::class.java).putExtra(FinanzasAnadirActivity.EXTRA_TIPO, pestana))
     }
 
@@ -459,7 +476,7 @@ class FinanzasActivity : Activity() {
             GRAFICOS -> {
                 cuerpo.addView(tarjetaPeriodo(d), lp(top = 8))
                 pintarNumeros(d)
-                pintarBarras(d)
+                pintarLineas(d)
                 pintarConsejo(d)
             }
             PRESUPUESTOS -> pintarPresupuestos(d)
@@ -468,6 +485,7 @@ class FinanzasActivity : Activity() {
             CUENTAS -> pintarCuentas()
             else -> pintarInicio(d)
         }
+        Animar.entrar(cuerpo)
     }
 
     /** Arriba: menú, la cuenta con su saldo, la lista de movimientos y las pestañas Gastos / Ingresos. */
@@ -497,6 +515,10 @@ class FinanzasActivity : Activity() {
         centro.addView(label(if (saldo == null) "—" else dinero(saldo), 30f, if (saldo != null && saldo < 0) C_REC else C_TEXT, medium = true).apply {
             gravity = Gravity.CENTER
             maxLines = 1
+            if (saldo != null) {
+                Animar.contar(this, saldoVisto ?: 0L, saldo, { dinero(it) }, 900)
+                saldoVisto = saldo
+            }
         })
         centro.contentDescription = "Cuenta ${nombreCuenta()}" + (if (saldo != null) ", saldo ${dinero(saldo)}" else "") + ". Toca para cambiar de cuenta."
         fila.addView(centro, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -530,7 +552,10 @@ class FinanzasActivity : Activity() {
                 minimumHeight = dp(44)
             })
             caja.addView(
-                View(this).apply { background = rounded(if (activa) C_ACCENT_SOFT else 0, 2) },
+                View(this).apply {
+                    background = rounded(if (activa) C_ACCENT else 0, 2)
+                    if (activa) Animar.abrir(this)
+                },
                 LinearLayout.LayoutParams(dp(72), dp(3))
             )
             pestanas.addView(caja, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -649,7 +674,10 @@ class FinanzasActivity : Activity() {
                 minimumHeight = dp(44)
             })
             caja.addView(
-                View(this).apply { background = rounded(if (activo) C_ACCENT_SOFT else 0, 2) },
+                View(this).apply {
+                    background = rounded(if (activo) C_ACCENT else 0, 2)
+                    if (activo) Animar.abrir(this)
+                },
                 LinearLayout.LayoutParams(dp(44), dp(3))
             )
             tabs.addView(caja, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -790,7 +818,10 @@ class FinanzasActivity : Activity() {
             centro.addView(label(if (esGasto) "Sin gastos" else "Sin ingresos", 17f, C_TEXT, medium = true).apply { gravity = Gravity.CENTER })
             centro.addView(label(DE[periodo] ?: "", 13f, C_FAINT).apply { gravity = Gravity.CENTER })
         } else {
-            centro.addView(label(dinero(total), 22f, C_TEXT, medium = true).apply { gravity = Gravity.CENTER })
+            centro.addView(label(dinero(total), 22f, C_TEXT, medium = true).apply {
+                gravity = Gravity.CENTER
+                Animar.contar(this, 0L, total, { dinero(it) }, 1_000)
+            })
             centro.addView(label(if (esGasto) "gastado" else "entró", 13f, C_FAINT).apply { gravity = Gravity.CENTER })
         }
         grafico.addView(centro, FrameLayout.LayoutParams(dp(132), WRAP_CONTENT, Gravity.CENTER))
@@ -875,31 +906,38 @@ class FinanzasActivity : Activity() {
         val queda = t.optLong("queda")
         val de = DE[periodo] ?: ""
         val fila1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fila1.addView(numero("INGRESOS", dinero(ingreso), "lo que entró $de", C_TEXT), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        fila1.addView(numero("INGRESOS", dinero(ingreso), "lo que entró $de", C_TEXT, centavos = ingreso), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         fila1.addView(
-            numero("GASTOS", dinero(gasto), "lo que salió $de", C_TEXT),
+            numero("GASTOS", dinero(gasto), "lo que salió $de", C_TEXT, centavos = gasto),
             LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginStart = dp(8) }
         )
         cuerpo.addView(fila1, lp(top = 8))
         val fila2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fila2.addView(
-            numero("AHORRADO", dinero(ahorro), if (ingreso > 0 && ahorro > 0) "${ahorro * 100 / ingreso} % de lo que entró" else "para tus metas", C_TEXT),
+            numero("AHORRADO", dinero(ahorro), if (ingreso > 0 && ahorro > 0) "${ahorro * 100 / ingreso} % de lo que entró" else "para tus metas", C_TEXT, centavos = ahorro),
             LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
         )
         fila2.addView(
             numero(
                 if (queda < 0) "TE PASASTE" else "TE QUEDA", dinero(abs(queda)),
-                "ingresos menos gastos y ahorro", if (queda < 0) C_REC else C_ACCENT_SOFT, destacado = true
+                "ingresos menos gastos y ahorro", if (queda < 0) C_REC else C_ACCENT_SOFT, destacado = true, centavos = abs(queda)
             ),
             LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginStart = dp(8) }
         )
         cuerpo.addView(fila2, lp(top = 8))
     }
 
-    private fun numero(titulo: String, valor: String, pie: String, color: Int, destacado: Boolean = false): View =
+    private fun numero(titulo: String, valor: String, pie: String, color: Int, destacado: Boolean = false, centavos: Long? = null): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(C_SURFACE, 16, if (destacado) color else C_BORDER)
+            background = if (destacado) {
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF241012.toInt(), C_SURFACE)).apply {
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), color)
+                }
+            } else {
+                rounded(C_SURFACE, 16, C_BORDER)
+            }
             setPadding(dp(14), dp(12), dp(14), dp(12))
             isFocusable = true
             contentDescription = "$titulo: $valor. $pie"
@@ -907,46 +945,66 @@ class FinanzasActivity : Activity() {
             addView(label(valor, 21f, color, medium = true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+                if (centavos != null) Animar.contar(this, 0L, centavos, { dinero(it) })
             }, lp(top = 2))
             addView(label(pie, 12f, C_FAINT).apply { setLineSpacing(0f, 1.15f) }, lp(top = 2))
         }
 
-    private fun pintarBarras(d: JSONObject) {
+    /** Gastos (línea roja) e ingresos (línea punteada gris) de los últimos periodos. */
+    private fun pintarLineas(d: JSONObject) {
         val serie = d.optJSONArray("serie") ?: return
         val n = serie.length()
         if (n == 0) return
         val tarjeta = tarjeta()
-        tarjeta.addView(sobre(SERIE[periodo] ?: "GASTOS"))
+        tarjeta.addView(sobre(SERIE[periodo] ?: "ÚLTIMOS PERIODOS"))
         val etiquetas = Array(n) { "" }
-        val valores = LongArray(n)
-        val textos = Array(n) { "" }
+        val completas = Array(n) { "" }
+        val gastos = LongArray(n)
+        val ingresos = LongArray(n)
         var actual = -1
-        var maximo = 0L
         var entro = 0L
         var salio = 0L
         for (i in 0 until n) {
             val s = serie.optJSONObject(i) ?: continue
-            valores[i] = s.optLong("gasto")
-            entro += s.optLong("ingreso")
-            salio += valores[i]
-            if (valores[i] > maximo) maximo = valores[i]
+            gastos[i] = s.optLong("gasto")
+            ingresos[i] = s.optLong("ingreso")
+            entro += ingresos[i]
+            salio += gastos[i]
             if (s.optBoolean("actual", false)) actual = i
             val e = s.optString("etiqueta")
+            completas[i] = e
             etiquetas[i] = if (n > 8) e.take(1).uppercase(Locale.ROOT) else e
         }
-        val descripcion = StringBuilder()
+        val descripcion = StringBuilder("Gastos e ingresos: ")
         for (i in 0 until n) {
-            // Con 12 barras solo llevan número la de ahora y la más alta: así no se enciman.
-            if (valores[i] > 0 && (n <= 8 || i == actual || valores[i] == maximo)) textos[i] = Fin.dineroCorto(valores[i])
-            if (i > 0) descripcion.append(", ")
-            descripcion.append(serie.optJSONObject(i)?.optString("etiqueta") ?: "").append(": ").append(dinero(valores[i]))
+            if (i > 0) descripcion.append("; ")
+            descripcion.append(completas[i]).append(": salió ").append(dinero(gastos[i])).append(", entró ").append(dinero(ingresos[i]))
         }
-        tarjeta.addView(BarrasView(this).apply {
-            poner(etiquetas, valores, textos, actual)
+
+        // Leyenda: qué es cada línea (no solo el color: una es continua y la otra punteada)
+        val leyenda = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        leyenda.addView(View(this).apply { background = rounded(C_ACCENT, 2) }, LinearLayout.LayoutParams(dp(16), dp(3)))
+        leyenda.addView(label("Gastos", 12f, C_MUTED), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(6) })
+        leyenda.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.LINE
+                setStroke(dp(2), 0xFFB4B4BC.toInt(), dp(4).toFloat(), dp(3).toFloat())
+            }
+        }, LinearLayout.LayoutParams(dp(18), dp(6)).apply { marginStart = dp(16) })
+        leyenda.addView(label("Ingresos", 12f, C_MUTED), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(6) })
+        tarjeta.addView(leyenda, lp(top = 8))
+
+        tarjeta.addView(LineasView(this).apply {
+            poner(etiquetas, completas, gastos, ingresos, actual) { dinero(it) }
             contentDescription = descripcion.toString()
-        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(180)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(220)).apply { topMargin = dp(4) })
         tarjeta.addView(
-            label("En total: entró ${dinero(entro)} y salió ${dinero(salio)}.", 13f, C_FAINT).apply { setLineSpacing(0f, 1.2f) },
+            label("En total: entró ${dinero(entro)} y salió ${dinero(salio)}. Toca la línea para ver cada punto.", 13f, C_FAINT)
+                .apply { setLineSpacing(0f, 1.2f) },
             lp(top = 8)
         )
         cuerpo.addView(tarjeta, lp(top = 16))
@@ -1304,7 +1362,7 @@ class FinanzasActivity : Activity() {
         for (i in 0 until lista.length()) {
             val c = lista.optJSONObject(i) ?: continue
             claves.add(c.optString("clave"))
-            nombres.add(Fin.icono(c.optString("clave")) + "  " + c.optString("nombre"))
+            nombres.add(c.optString("nombre"))
         }
         AlertDialog.Builder(this)
             .setTitle("¿De qué categoría?")
@@ -1457,7 +1515,10 @@ class FinanzasActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             background = rounded(Fin.C_TRACK, 3)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            if (p > 0) addView(View(this@FinanzasActivity).apply { background = rounded(tono, 3) }, LinearLayout.LayoutParams(0, dp(6), p.toFloat()))
+            if (p > 0) addView(View(this@FinanzasActivity).apply {
+                background = rounded(tono, 3)
+                Animar.llenar(this, 350)
+            }, LinearLayout.LayoutParams(0, dp(6), p.toFloat()))
             addView(View(this@FinanzasActivity), LinearLayout.LayoutParams(0, dp(6), (100 - p).toFloat().coerceAtLeast(0.01f)))
         }
     }
@@ -1494,7 +1555,7 @@ class FinanzasActivity : Activity() {
 
     private fun tarjeta() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(C_SURFACE, 20, C_BORDER)
+        background = Telarana.enEsquina(this@FinanzasActivity, rounded(C_SURFACE, 20, C_BORDER))
         setPadding(dp(16), dp(12), dp(16), dp(16))
     }
 
@@ -1519,5 +1580,6 @@ class FinanzasActivity : Activity() {
         background = Fin.ripple(this@FinanzasActivity, if (principal) rounded(0xFFECECEE.toInt(), 14) else rounded(C_SURFACE_2, 14, C_BORDER), 14)
         setTextColor(if (principal) 0xFF0A0A0B.toInt() else C_TEXT)
         setOnClickListener { onClick() }
+        Animar.presionable(this)
     }
 }
