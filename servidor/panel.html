@@ -1634,7 +1634,7 @@ function pintarEstado(e) {
   fila("Whisper", `${esc(e.whisper)}${e.whisper_cargado ? "" : " · se carga con el primer audio"}`);
   if (e.telefono) {
     const t = e.telefono;
-    const estados = { escuchando: "escuchando", pausa: "en pausa", pausa_bateria: "en pausa por batería", reunion: "grabando reunión", apagado: "apagado" };
+    const estados = { escuchando: "escuchando", pausa: "en pausa", pausa_bateria: "en pausa por batería", pausa_cedida: "en pausa un momento (otra app usa el micrófono)", reunion: "grabando reunión", apagado: "apagado" };
     const bat = t.bateria != null && t.bateria >= 0 ? ` · ${t.bateria} %${t.cargando ? " (cargando)" : ""}` : "";
     const hace = t.hace_min < 1 ? "hace un momento" : t.hace_min < 60 ? `hace ${t.hace_min} min` : `desde las ${t.hora}`;
     fila("Teléfono", `${esc(estados[t.estado] || t.estado)}${esc(bat)} · <span${t.hace_min > 180 && t.estado !== "apagado" ? ' class="no"' : ""}>${esc(hace)}</span>${t.version ? ` · app ${esc(t.version)}` : ""}`);

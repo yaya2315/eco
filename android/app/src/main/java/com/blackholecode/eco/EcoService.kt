@@ -158,6 +158,7 @@ class EcoService : Service() {
     private var volumen: VolumeKeys? = null
     private var voz: DetectorVoz? = null
     private var multimedia: Multimedia? = null
+    private var ceder: CederMicrofono? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -168,6 +169,7 @@ class EcoService : Service() {
         volumen = VolumeKeys(this) { requestSave() }
         voz = DetectorVoz(this, { frase, desde -> ordenDeVoz(frase, desde) }, { finDeOrden() })
         multimedia = Multimedia(this) { refreshNotification() }.also { it.iniciar() }
+        ceder = CederMicrofono(this) { aplicarCeder() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -218,6 +220,8 @@ class EcoService : Service() {
         EcoState.paused = false
         EcoState.pausaBateria = false
         unregisterBattery()
+        ceder?.detener()
+        EcoState.cedido = null
         volumen?.cerrar()
         voz?.cerrar()
         multimedia?.detener()
@@ -258,7 +262,9 @@ class EcoService : Service() {
         EcoState.running = true
         EcoState.paused = false
         EcoState.pausaBateria = false
+        EcoState.cedido = null
         registerBattery()
+        ceder?.iniciar()
         main.removeCallbacks(tick)
         main.post(tick)
         main.removeCallbacks(uploadLoop)
@@ -311,6 +317,8 @@ class EcoService : Service() {
         EcoState.paused = false
         EcoState.pausaBateria = false
         unregisterBattery()
+        ceder?.detener()
+        EcoState.cedido = null
         main.removeCallbacks(tick)
         main.removeCallbacks(uploadLoop)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -389,7 +397,7 @@ class EcoService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun startRecorder() {
-        if (capturing) return
+        if (capturing || EcoState.cedido != null) return   // otra app tiene el micrófono: vuelve solo al terminar
         activeBefore = prefs.beforeSec
         activeAfter = prefs.afterSec
         EcoState.beforeSec = activeBefore
@@ -930,7 +938,35 @@ class EcoService : Service() {
         EcoState.reunionInicioMs > 0 -> "reunion"
         EcoState.pausaBateria -> "pausa_bateria"
         EcoState.paused -> "pausa"
+        EcoState.cedido != null -> "pausa_cedida"
         else -> "escuchando"
+    }
+
+    /**
+     * Otra app graba, hay una llamada o usas WhatsApp, la cámara…: Eco suelta el micrófono (y el silencio del
+     * doble toque) para no estorbar, y lo vuelve a tomar solo unos segundos después de que termines.
+     * Durante una reunión no cede: la grabaste a propósito.
+     */
+    private fun aplicarCeder() {
+        val c = ceder ?: return
+        if (!EcoState.running || EcoState.reunionInicioMs > 0) {
+            if (EcoState.cedido != null) {
+                EcoState.cedido = null
+                refreshNotification()
+            }
+            return
+        }
+        val motivo = c.revisar(if (capturing) recorder?.audioSessionId ?: 0 else 0)
+        if (motivo == EcoState.cedido) return
+        EcoState.cedido = motivo
+        if (motivo != null) {
+            if (capturing) stopRecorder(flushSave = true)   // si estabas guardando un momento, se guarda lo que había
+            volumen?.actualizar(escuchando = false, habilitado = prefs.dobleVolumen)
+        } else if (!EcoState.paused) {
+            startRecorder()
+        }
+        refreshNotification()
+        EcoWidget.refresh(this)
     }
 
     /**
@@ -1012,6 +1048,7 @@ class EcoService : Service() {
         override fun run() {
             if (!EcoState.running) return
             updateLiveState()
+            aplicarCeder()
             val escuchando = !EcoState.paused && EcoState.reunionInicioMs == 0L && capturing
             volumen?.actualizar(escuchando, prefs.dobleVolumen)
             tickCount++
@@ -1058,6 +1095,10 @@ class EcoService : Service() {
             EcoState.paused -> {
                 title = "Eco en pausa"
                 text = "Micrófono apagado. Nada se está escuchando."
+            }
+            EcoState.cedido != null -> {
+                title = "Eco en pausa un momento"
+                text = "${fraseCedido(EcoState.cedido ?: "")}. Vuelve a escuchar solo cuando termines."
             }
             EcoState.multimedia && prefs.ignorarMultimedia && !saving -> {
                 title = "Eco escuchando"

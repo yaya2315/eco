@@ -86,6 +86,11 @@ class Prefs(context: Context) {
         get() = sp.getLong(K_AVISO, 0L)
         set(value) = sp.edit().putLong(K_AVISO, value).apply()
 
+    /** Soltar el micrófono solo mientras otra app graba, hay una llamada o usas WhatsApp, la cámara y apps así. */
+    var cederMicrofono: Boolean
+        get() = sp.getBoolean(K_CEDER, true)
+        set(value) = sp.edit().putBoolean(K_CEDER, value).apply()
+
     /** Quién responde las preguntas a una reunión: "gemini" (rápida y corta) u "ollama" (larga y ordenada). "" = lo que diga la laptop. */
     var motorChat: String
         get() = sp.getString(K_MOTOR_CHAT, "") ?: ""
@@ -115,6 +120,7 @@ class Prefs(context: Context) {
         private const val K_AVISO = "aviso_version"
         private const val K_AVISO_MS = "aviso_version_ms"
         private const val K_MOTOR_CHAT = "motor_chat"
+        private const val K_CEDER = "ceder_microfono"
         private const val K_DOBLE_VOLUMEN = "doble_volumen"
         private const val K_PRESTADO = "volumen_prestado"
         private const val K_CONTACTOS = "contactos_emergencia"

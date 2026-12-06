@@ -132,6 +132,7 @@ class MainActivity : Activity() {
     private lateinit var barraAntes: View
     private lateinit var barraDespues: View
     private lateinit var volumenEstado: TextView
+    private lateinit var cederPermiso: Button
     private lateinit var vozSwitch: Switch
     private lateinit var vozEstadoTexto: TextView
     private lateinit var bordeBoton: Button
@@ -293,6 +294,10 @@ class MainActivity : Activity() {
         val sinLimite = sinLimiteDeBateria()
         paintRow(filaSinLimite, sinLimite)
         batteryButton.visibility = if (sinLimite) View.GONE else View.VISIBLE
+        if (::cederPermiso.isInitialized) {
+            // Sin este permiso Eco igual cede en llamadas y cuando otra app graba, pero no sabe que abriste WhatsApp.
+            cederPermiso.visibility = if (prefs.cederMicrofono && !tienePermisoDeUso(this)) View.VISIBLE else View.GONE
+        }
         pintarContactos()
         paintSections()
     }
@@ -350,6 +355,11 @@ class MainActivity : Activity() {
             s.paused -> {
                 title = "En pausa"
                 detail = "Micrófono apagado. Nada se está escuchando."
+                color = C_WARN
+            }
+            s.cedido != null -> {
+                title = "En pausa un momento"
+                detail = "${fraseCedido(s.cedido ?: "")}: Eco soltó el micrófono para no estorbar. Vuelve a escuchar solo cuando termines."
                 color = C_WARN
             }
             error != null -> {
@@ -1316,6 +1326,39 @@ class MainActivity : Activity() {
             ).apply { setLineSpacing(0f, 1.2f) },
             lp(top = 2)
         )
+
+        val ceder = Switch(this).apply {
+            text = "Pausar solo para no estorbar a otras apps"
+            textSize = 15f
+            setTextColor(C_TEXT)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            isChecked = prefs.cederMicrofono
+            minHeight = dp(48)
+            thumbTintList = ColorStateList(estados, intArrayOf(0xFFFFFFFF.toInt(), C_MUTED))
+            trackTintList = ColorStateList(estados, intArrayOf(C_ACCENT, C_BORDER))
+            setOnCheckedChangeListener { _, activo ->
+                prefs.cederMicrofono = activo
+                refreshPerms()
+            }
+        }
+        card.addView(ceder, lp(top = 8))
+        card.addView(
+            label(
+                "Eco suelta el micrófono mientras otra app graba (notas de voz, videos, dictado), en llamadas y videollamadas, " +
+                    "y mientras usas WhatsApp, la cámara, Instagram, TikTok y apps así (para que suenen sus stickers y audios). " +
+                    "Vuelve a escuchar solo unos segundos después. Mientras tanto no se guarda nada.",
+                13f, C_MUTED
+            ).apply { setLineSpacing(0f, 1.2f) },
+            lp(top = 2)
+        )
+        cederPermiso = button("Dar «Acceso al uso» para WhatsApp y la cámara", primary = false) {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (_: Exception) { openAppSettings() }
+            }
+        }
+        card.addView(cederPermiso, lp(top = 8))
 
         vozSwitch = Switch(this).apply {
             text = "Activar con la voz: «Eco, …»"

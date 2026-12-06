@@ -28,6 +28,9 @@ object EcoState {
     /** Reanudaste a mano con la batería baja: no volvemos a pausar hasta que cargues. */
     @Volatile var bateriaPermitida = false
 
+    /** Eco soltó el micrófono un momento por esto («WhatsApp», «una llamada»…); vuelve solo. null = no. */
+    @Volatile var cedido: String? = null
+
     /** Versión nueva de la app que ofrece tu laptop (null = estás al día). */
     @Volatile var update: Updater.Info? = null
     @Volatile var updateStatus: String? = null

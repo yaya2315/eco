@@ -54,6 +54,7 @@ class EcoTile : TileService() {
             tile.subtitle = when {
                 EcoState.reunionInicioMs > 0 -> "Grabando reunión"
                 EcoState.pausaBateria -> "Pausa: batería baja"
+                listening && EcoState.cedido != null -> "En pausa un momento"
                 listening -> "Eco escuchando"
                 EcoState.paused -> "Eco en pausa"
                 else -> "Eco apagado"

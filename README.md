@@ -338,6 +338,16 @@ Si no la instalas, te lo recuerda cada 4 horas.
 - **Panel:** el acceso directo **Eco** o el ícono junto al reloj abren tu panel con todo lo guardado.
 - **Notas en Markdown:** quedan en `servidor/notas/`, una por día más `Pendientes.md`. Si quieres verlas en Obsidian, apunta `carpeta` en `config.toml` a tu bóveda.
 
+## Eco no estorba a tus otras apps
+
+Mientras Eco escucha, el micrófono está ocupado. Por eso Eco **se pausa solo un momento** cuando otra app lo necesita, y vuelve a escuchar unos segundos después de que terminas. No tienes que apagarlo.
+
+- **Otra app graba:** notas de voz de WhatsApp, videos con la cámara, la grabadora, el dictado del teclado. Eco suelta el micrófono al instante.
+- **Llamadas y videollamadas:** normales, de WhatsApp, Meet, Zoom, Teams… Eco se pausa toda la llamada.
+- **Abres una app que graba o suena:** WhatsApp (para que suenen los stickers y audios), la cámara, Instagram, TikTok, Telegram, Snapchat y apps así. Esto necesita un permiso extra: en la app de Eco toca **Dar «Acceso al uso»** y activa Eco en la lista. Sin ese permiso Eco igual se pausa cuando otra app graba y en llamadas, pero no sabe que abriste WhatsApp.
+
+Mientras está en pausa, la notificación, el widget y la app dicen **«En pausa un momento»** y por qué. Nada de ese rato se guarda. Si una reunión está grabando, Eco **no** se pausa (para no cortarla). Lo apagas o lo enciendes en la app con **Pausar solo para no estorbar a otras apps**.
+
 ## Pregúntale a una reunión o clase
 
 Eliges una reunión o clase ya grabada y le preguntas lo que quieras, **tal como te lo preguntaron a ti**: *«¿A qué edad entran al Campa Jóvenes?»*, *«¿Qué se acordó del retiro?»*, *«¿Dejaron tarea?»*. Eco busca en **toda la transcripción** los pedazos donde se habló de eso (por significado, no solo por palabras exactas), los junta con el resumen, los puntos clave y las tareas, y te da la respuesta **directa, lista para decirla o copiarla**. Debajo te muestra **a qué hora se dijo**: tócala y ves lo que se dijo en ese momento.
@@ -561,6 +571,7 @@ Todo corre en tu laptop, gratis y sin mandar tus grabaciones a nadie. El precio 
 | Falla la compilación en Actions | Copia el error del log y pásamelo. |
 | Google dice `redirect_uri_mismatch` o «cliente no válido» | El cliente de Google Cloud tiene que ser de tipo **App de escritorio** (paso 10.5), no «Aplicación web». |
 | Google te desconecta cada semana | La app quedó «en prueba»: en Google Cloud › **Público** toca **Publicar app** y vuelve a conectar. |
+| No suenan los stickers de WhatsApp o no puedo grabar con Eco encendido | En la app revisa que esté activo **Pausar solo para no estorbar a otras apps** y dale el permiso **«Acceso al uso»**. |
 | La app no ofrece Actualizar | Revisa en el panel la fila **App del teléfono**. Si dice que el token no sirve, crea otro (paso 11). La versión nueva tarda hasta media hora en llegar a la laptop. |
 
 ## Lo que viene

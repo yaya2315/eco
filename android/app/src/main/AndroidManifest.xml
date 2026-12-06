@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -18,6 +19,10 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <!-- Saber si hay internet: sin internet la alerta sale por SMS -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- «Acceso al uso» (lo das tú en Ajustes): saber si abriste WhatsApp o la cámara para soltar el micrófono. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- Para instalar la versión nueva de Eco que te pasa tu laptop (Android pide confirmarlo). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -32,6 +37,22 @@
         <!-- Para dictar un gasto en Finanzas con el reconocedor de voz del teléfono -->
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- Para reconocer las apps de cámara y grabadora del teléfono y soltarles el micrófono -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.provider.MediaStore.RECORD_SOUND" />
         </intent>
     </queries>
 

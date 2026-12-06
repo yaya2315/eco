@@ -80,6 +80,14 @@ class EcoWidget : AppWidgetProvider() {
                     fondoBoton = R.drawable.widget_boton_suave
                     accion = servicio(EcoService.ACTION_PAUSE, 22)
                 }
+                s.cedido != null -> {
+                    punto = R.drawable.widget_punto_pausa
+                    titulo = "En pausa un momento"
+                    detalle = fraseCedido(s.cedido ?: "")
+                    boton = "Abrir Eco"
+                    fondoBoton = R.drawable.widget_boton_suave
+                    accion = abrir
+                }
                 s.savingRemainingSec >= 0 -> {
                     punto = R.drawable.widget_punto_rec
                     titulo = "Guardando momento…"
