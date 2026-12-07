@@ -223,7 +223,12 @@ La app se queda con la dirección fija de Tailscale (o la del Wi-Fi si no tienes
   ```
   En tu Ryzen tarda uno o dos minutos por foto. Si falta el modelo, Eco te avisa por Telegram y guarda la foto para leerla después.
 
-**Resumen de la mañana.** A las **6:30** te llega por Telegram lo de hoy, los exámenes y entregas de la semana, lo que se te pasó y lo que viene. Si la laptop estaba dormida, te llega cuando despierte (hasta el mediodía). Lo cambias con `hora_manana` en `config.toml` (`""` lo apaga). En cualquier momento: `/semana`.
+**Tres avisos al día.** Te llegan por Telegram, aunque no tengas nada pendiente:
+- **8:00 de la mañana:** lo de hoy, los exámenes y entregas de la semana, lo que se te pasó y lo que viene.
+- **12:00 del mediodía:** lo que te falta hoy, lo de mañana y lo que se te pasó.
+- **8:00 de la noche:** cómo estuvo tu día y lo que queda por hacer.
+
+Si la laptop estaba dormida, el aviso te llega cuando despierte: el de la mañana hasta las 12:00, el del mediodía hasta las 8 de la noche y el de la noche hasta la medianoche. Las horas se cambian con `hora_manana`, `hora_mediodia` y `hora_resumen` en `config.toml` (los dos primeros se apagan con `""`). En cualquier momento: `/semana`.
 
 **Editar y borrar desde el panel.** Toca el lápiz junto al título de un momento:
 - cambia el título, el resumen y la importancia;
@@ -324,9 +329,8 @@ Si no la instalas, te lo recuerda cada 4 horas.
 - **Subida:** con Tailscale, los momentos se suben solos desde donde estés mientras la laptop esté encendida. Sin Tailscale, se suben cuando el teléfono está en el mismo Wi-Fi que la laptop. También puedes tocar *Subir ahora*.
 - **Telegram:**
   - te manda cada momento ya analizado;
-  - a las **6:30** te manda el resumen de la mañana (hoy, exámenes y entregas, lo que se te pasó);
-  - te avisa **1 hora antes** de lo que tiene hora, y a las **7:00** de lo que solo tiene fecha (si no salió ya en el resumen de la mañana);
-  - te manda un **resumen a las 9 pm**.
+  - te avisa tres veces al día: a las **8:00 am** (hoy y la semana), a las **12:00** (lo que te falta) y a las **8:00 pm** (cómo estuvo tu día);
+  - te avisa **1 hora antes** de lo que tiene hora. Lo que solo tiene fecha sale en el aviso de las 8:00 am.
 - **Comandos del bot:**
   - `/hoy` — resumen de hoy;
   - `/semana` — lo que viene en los próximos 7 días;

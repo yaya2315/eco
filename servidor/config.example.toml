@@ -65,9 +65,11 @@ chat_id = ""
 # por ejemplo: "C:/Users/Leonardo/Documents/Obsidian/Eco"
 carpeta = "notas"
 zona_horaria = "America/El_Salvador"
-hora_resumen = "21:00"          # resumen del día por Telegram
-hora_manana = "06:30"           # resumen de la mañana: hoy, exámenes y la semana ("" = apagado)
-hora_recordatorio = "07:00"     # aviso para tareas con fecha pero sin hora
+# Los tres avisos del día por Telegram:
+hora_manana = "08:00"           # la mañana: hoy, exámenes y la semana ("" = apagado)
+hora_mediodia = "12:00"         # el mediodía: lo que te falta hoy y lo de mañana ("" = apagado)
+hora_resumen = "20:00"          # la noche: cómo estuvo tu día
+hora_recordatorio = "08:00"     # aviso para tareas con fecha pero sin hora
 aviso_antes_min = 60            # para tareas con hora: cuántos minutos antes avisar
 guardar_transcripcion = false   # false = solo se guardan las notas, no lo que dijo cada quien
 guardar_audio = false           # false = el audio se borra apenas se transcribe

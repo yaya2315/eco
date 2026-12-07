@@ -110,9 +110,11 @@ DEFAULTS: dict = {
     "notas": {
         "carpeta": "notas",
         "zona_horaria": "America/El_Salvador",
-        "hora_resumen": "21:00",
-        "hora_manana": "06:30",            # resumen de la mañana ("" = apagado)
-        "hora_recordatorio": "07:00",
+        # Los tres avisos del día por Telegram.
+        "hora_manana": "08:00",            # la mañana: hoy y la semana ("" = apagado)
+        "hora_mediodia": "12:00",          # el mediodía: lo que te falta hoy y lo de mañana ("" = apagado)
+        "hora_resumen": "20:00",           # la noche: cómo estuvo tu día
+        "hora_recordatorio": "08:00",
         "aviso_antes_min": 60,
         "guardar_transcripcion": False,
         "guardar_audio": False,
@@ -1628,7 +1630,7 @@ def calcular_recordatorio(fecha: str | None, hora: str | None, referencia: datet
         aviso = evento - timedelta(minutes=int(CFG["notas"].get("aviso_antes_min", 60)))
         limite = evento
     else:
-        h, m = _hhmm(CFG["notas"].get("hora_recordatorio"), (7, 0))
+        h, m = _hhmm(CFG["notas"].get("hora_recordatorio"), (8, 0))
         aviso = datetime(d.year, d.month, d.day, h, m, tzinfo=TZ)
         limite = datetime(d.year, d.month, d.day, 23, 59, tzinfo=TZ)
     actual = ahora()
@@ -3422,12 +3424,17 @@ def descargar_modelo() -> None:
 
 
 def reloj() -> None:
-    """Cada 30 s: manda recordatorios vencidos y, a la hora indicada, el resumen del día."""
+    """Cada 30 s: manda recordatorios vencidos y, a sus horas, los tres avisos del día."""
     subir_hilo(2)   # los recordatorios llegan a tiempo aunque Whisper esté trabajando
+    try:
+        ajustar_avisos_sin_hora()
+    except Exception:
+        log.exception("No pude ajustar la hora de los avisos")
     while True:
         try:
             vaciar_salida()
             revisar_manana()
+            revisar_mediodia()
             revisar_recordatorios()
             revisar_resumen()
             revisar_finanzas()
@@ -3455,16 +3462,18 @@ def revisar_recordatorios() -> None:
 
 def revisar_resumen() -> None:
     actual = ahora()
-    h, m = _hhmm(CFG["notas"].get("hora_resumen"), (21, 0))
+    h, m = _hhmm(CFG["notas"].get("hora_resumen"), (20, 0))
     hoy = actual.date().isoformat()
     if (actual.hour, actual.minute) < (h, m) or estado_get("ultimo_resumen") == hoy:
         return
-    texto = resumen_del_dia(actual.date())
-    if texto is None or enviar(texto) or not CFG["telegram"].get("chat_id"):
+    texto = resumen_del_dia(actual.date()) or (
+        f"🌙 <b>Tu día · {e(fecha_larga(actual.date()))}</b>\n\n"
+        "Hoy no guardaste momentos y no tienes nada pendiente. 🎉")
+    if enviar(texto) or not CFG["telegram"].get("chat_id"):
         estado_set("ultimo_resumen", hoy)
 
 
-# ── Resumen de la mañana ──
+# ── Avisos de la mañana y del mediodía ──
 
 _EXAMEN = re.compile(r"\b(examen(es)?|prueba|parcial|quiz|evaluacion|exposicion|presentacion|laboratorio|"
                      r"entrega|proyecto|test)\b")
@@ -3517,24 +3526,78 @@ def plural(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
 
 
-def revisar_manana() -> None:
-    hora = str(CFG["notas"].get("hora_manana") or "").strip()
+def _linea_sin_fecha() -> list[str]:
+    with closing(db()) as con:
+        n = con.execute("SELECT count(*) FROM items WHERE tipo='tarea' AND hecho=0 AND fecha IS NULL").fetchone()[0]
+    return ["", f"<i>Y {plural(n, 'pendiente', 'pendientes')} sin fecha → /pendientes</i>"] if n else []
+
+
+def aviso_manana(d: date) -> str:
+    return agenda(d, manana=True) or "\n".join(
+        [f"☀️ <b>Buenos días · {e(fecha_larga(d))}</b>", "",
+         "No tienes nada con fecha para hoy ni para esta semana. 🎉"] + _linea_sin_fecha())
+
+
+def aviso_mediodia(d: date) -> str:
+    """A mitad del día: lo que te falta hoy, lo de mañana y lo que se te pasó."""
+    hoy, manana = d.isoformat(), (d + timedelta(days=1)).isoformat()
+    with closing(db()) as con:
+        base = "SELECT * FROM items WHERE tipo='tarea' AND hecho=0 AND "
+        orden = " ORDER BY fecha, hora IS NULL, hora, id"
+        de_hoy = con.execute(base + "fecha = ?" + orden, (hoy,)).fetchall()
+        de_manana = con.execute(base + "fecha = ?" + orden, (manana,)).fetchall()
+        vencidas = con.execute(base + "fecha < ? AND fecha >= ?" + orden,
+                               (hoy, (d - timedelta(days=21)).isoformat())).fetchall()
+    partes = [f"🕛 <b>Mediodía · {e(fecha_larga(d))}</b>", ""]
+    if de_hoy:
+        partes += ["📌 <b>Te falta hoy</b>"] + [_linea_agenda(t, False) for t in de_hoy]
+    else:
+        partes.append("No te queda nada con fecha para hoy. 🎉")
+    if de_manana:
+        partes += ["", "🗓️ <b>Mañana</b>"] + [_linea_agenda(t, False) for t in de_manana]
+    if vencidas:
+        partes += ["", "⚠️ <b>Se te pasaron</b>"] + [_linea_agenda(t, True) for t in vencidas[:8]]
+    return "\n".join(partes + _linea_sin_fecha())
+
+
+def _aviso_del_dia(clave: str, defecto: tuple[int, int], hasta: tuple[int, int], marca: str, armar) -> None:
+    """Manda un aviso una vez al día. Si la laptop dormía a esa hora, llega al despertar (hasta la hora «hasta»)."""
+    hora = str(CFG["notas"].get(clave) or "").strip()
     if not hora or hora.lower() in ("no", "off", "apagado"):
         return
-    h, m = _hhmm(hora, (6, 30))
     actual = ahora()
     hoy = actual.date().isoformat()
-    # Si la laptop estuvo dormida a esa hora, el resumen llega cuando despierte (hasta el mediodía).
-    if (actual.hour, actual.minute) < (h, m) or actual.hour >= 12 or estado_get("ultimo_manana") == hoy:
+    if not _hhmm(hora, defecto) <= (actual.hour, actual.minute) < hasta or estado_get(marca) == hoy:
         return
-    texto = agenda(actual.date(), manana=True)
-    if texto is None or enviar(texto) or not CFG["telegram"].get("chat_id"):
-        estado_set("ultimo_manana", hoy)
-        if texto:
-            # Las tareas de hoy sin hora ya salieron en el resumen: no hace falta otro aviso a las 7.
-            with closing(db()) as con, con:
-                con.execute("UPDATE items SET recordado=1 WHERE tipo='tarea' AND hecho=0 AND fecha=? AND hora IS NULL",
-                            (hoy,))
+    if enviar(armar(actual.date())) or not CFG["telegram"].get("chat_id"):
+        estado_set(marca, hoy)
+        # Las tareas de hoy sin hora ya salieron en el aviso: no hace falta otro mensaje por cada una.
+        with closing(db()) as con, con:
+            con.execute("UPDATE items SET recordado=1 WHERE tipo='tarea' AND hecho=0 AND fecha=? AND hora IS NULL",
+                        (hoy,))
+
+
+def revisar_manana() -> None:
+    _aviso_del_dia("hora_manana", (8, 0), (12, 0), "ultimo_manana", aviso_manana)
+
+
+def revisar_mediodia() -> None:
+    noche = _hhmm(CFG["notas"].get("hora_resumen"), (20, 0))
+    _aviso_del_dia("hora_mediodia", (12, 0), noche, "ultimo_mediodia", aviso_mediodia)
+
+
+def ajustar_avisos_sin_hora() -> None:
+    """Si cambiaste hora_recordatorio, las tareas con fecha y sin hora ya guardadas avisan a la hora nueva."""
+    h, m = _hhmm(CFG["notas"].get("hora_recordatorio"), (8, 0))
+    actual = ahora()
+    with closing(db()) as con, con:
+        for it in con.execute("SELECT id, fecha, recordar_ts FROM items WHERE tipo='tarea' AND hecho=0 AND recordado=0 "
+                              "AND hora IS NULL AND recordar_ts IS NOT NULL AND fecha >= ?",
+                              (actual.date().isoformat(),)).fetchall():
+            d = date.fromisoformat(it["fecha"])
+            aviso = datetime(d.year, d.month, d.day, h, m, tzinfo=TZ)
+            if aviso > actual and int(aviso.timestamp()) != it["recordar_ts"]:
+                con.execute("UPDATE items SET recordar_ts=? WHERE id=?", (int(aviso.timestamp()), it["id"]))
 
 
 # ════════════════════════════ Pregúntale a Eco ════════════════════════════
@@ -6890,7 +6953,7 @@ def revisar_finanzas() -> None:
     ahora_hm = (actual.hour, actual.minute)
 
     # Pagos fijos: un día antes y el mismo día (después de la hora de los recordatorios).
-    if ahora_hm >= _hhmm(CFG["notas"].get("hora_recordatorio"), (7, 0)):
+    if ahora_hm >= _hhmm(CFG["notas"].get("hora_recordatorio"), (8, 0)):
         manana = hoy + timedelta(days=1)
         mes_manana = manana.isoformat()[:7]
         with closing(db()) as con:
