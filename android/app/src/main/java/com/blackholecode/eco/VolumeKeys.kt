@@ -1,5 +1,6 @@
 package com.blackholecode.eco
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,21 +15,25 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import kotlin.math.min
 
 /**
- * Doble toque a "subir volumen" = Guardar momento, también con la pantalla apagada y el
+ * Doble toque a "subir volumen" = Guardar momento, con la pantalla apagada o bloqueada y el
  * teléfono en la bolsa.
  *
  * Por qué así: con la pantalla apagada Android solo hace caso a los botones de volumen si hay
- * audio multimedia sonando. Mientras Eco escucha, reproduce silencio absoluto (ceros) en bucle;
+ * audio multimedia sonando. Mientras Eco escucha (y no estás usando el teléfono) reproduce silencio absoluto en bucle;
  * con eso cada toque mueve el volumen multimedia y Eco ve el cambio. Exactamente dos subidas
  * rápidas = guardar momento, y el volumen vuelve a donde estaba. Un toque, tres o el botón
  * sostenido son volumen normal.
  *
  * (La versión 1.3 usaba una "sesión multimedia remota". Android 12+ la ignora en muchos
  * teléfonos, entre ellos los Honor: por eso no reaccionaba.)
+ *
+ * Con el teléfono desbloqueado suelta todo: para Android ese silencio es "música sonando", y hay apps que
+ * se callan si ya suena algo (WhatsApp y sus stickers con sonido). Dentro de Eco sí funciona, para probarlo.
  *
  * Si el volumen multimedia está al máximo no hay hacia dónde subir y no se vería ningún toque,
  * así que Eco lo baja 2 pasos mientras no suena nada y te los devuelve en cuanto pones música.
@@ -64,6 +69,8 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
 
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val bloqueo = context.getSystemService(KeyguardManager::class.java)
     private val prefs = Prefs(context)
 
     private var escuchando = false
@@ -117,7 +124,8 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
         val llamada = audio.mode != AudioManager.MODE_NORMAL
         val musica = quiere && !llamada && suenaOtraCosa()
         if (musica) musicaVistaMs = ahora
-        val tomar = quiere && !llamada && !musica && ahora - musicaVistaMs > TRAS_MUSICA_MS
+        val enUso = telefonoEnUso()
+        val tomar = quiere && !llamada && !musica && !enUso && ahora - musicaVistaMs > TRAS_MUSICA_MS
 
         if (tomar != activo) {
             if (tomar) encender() else apagar()
@@ -130,6 +138,7 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
             !habilitado -> "apagado"
             !escuchando -> "espera"
             llamada -> "llamada"
+            enUso -> "en_uso"
             musica || (quiere && !activo) -> "musica"
             pista == null -> "sin_audio"
             else -> "listo"
@@ -151,6 +160,10 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
         soltarPista()
         devolverVolumen()
     }
+
+    /** Pantalla encendida, desbloqueada y en otra app: el silencio de Eco podría callar sus sonidos. */
+    private fun telefonoEnUso(): Boolean =
+        power.isInteractive && !bloqueo.isKeyguardLocked && !EcoState.enPantalla
 
     /** ¿Suena música, un video o un juego de otra app? (lo nuestro no cuenta). */
     private fun suenaOtraCosa(): Boolean = try {
@@ -177,7 +190,12 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
             when (i.action) {
                 ACCION_VOLUMEN -> if (i.getIntExtra(EXTRA_TIPO, -1) == MUSICA) cambioDeVolumen()
                 // Con la pantalla apagada nadie ve el volumen: buen momento para dejar margen.
-                Intent.ACTION_SCREEN_OFF -> if (activo && serie.vacia) dejarMargen()
+                Intent.ACTION_SCREEN_OFF -> {
+                    revisar()
+                    if (activo && serie.vacia) dejarMargen()
+                }
+                // Desbloqueaste: suelta el silencio ya, sin esperar a la próxima vuelta.
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> revisar()
             }
         }
     }
@@ -196,7 +214,11 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
         escuchasPuestas = si
         if (si) {
             salida = tipoDeSalida()
-            val filtro = IntentFilter(ACCION_VOLUMEN).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+            val filtro = IntentFilter(ACCION_VOLUMEN).apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
             try {
                 if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receptor, filtro, Context.RECEIVER_EXPORTED)
                 else context.registerReceiver(receptor, filtro)
@@ -292,7 +314,7 @@ class VolumeKeys(private val context: Context, private val onDoubleUp: () -> Uni
         fijarVolumen(tope)
     }
 
-    /** Devuelve los pasos prestados (al sonar música, al pausar o al apagar Eco). */
+    /** Devuelve los pasos prestados (al sonar música, al desbloquear, al pausar o al apagar Eco). */
     private fun devolverVolumen() {
         val prestado = prefs.volumenPrestado
         if (prestado <= 0) return

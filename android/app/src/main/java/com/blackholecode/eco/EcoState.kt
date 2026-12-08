@@ -37,10 +37,12 @@ object EcoState {
     @Volatile var updating = false
 
     /**
-     * Doble toque a subir volumen: "listo", "musica", "llamada", "espera" (Eco no escucha),
+     * Doble toque a subir volumen: "listo", "musica", "llamada", "en_uso" (desbloqueado), "espera" (Eco no escucha),
      * "apagado" o "sin_audio" (el teléfono no dejó preparar el silencio).
      */
     @Volatile var volumenEstado = "apagado"
+    /** Tienes abierta la pantalla principal de Eco (ahí el doble toque funciona aunque esté desbloqueado). */
+    @Volatile var enPantalla = false
     /** Último toque a subir volumen que vio Eco y cuántos llevaba seguidos (para la prueba). */
     @Volatile var volumenToqueMs = 0L
     @Volatile var volumenToques = 0

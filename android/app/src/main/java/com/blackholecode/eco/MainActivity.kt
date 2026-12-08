@@ -200,6 +200,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        EcoState.enPantalla = true
         refreshPerms()
         ui.post(tick)
         if (installWhenAllowed && canInstall()) {
@@ -210,6 +211,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        EcoState.enPantalla = false
         ui.removeCallbacks(tick)
         // Si moviste la duración y te fuiste antes de que se aplicara, se aplica ya.
         if (aplicarPendiente) {
@@ -399,7 +401,7 @@ class MainActivity : Activity() {
             !s.running -> "Enciende Eco para usar el botón."
             s.paused -> "Reanuda para volver a guardar momentos."
             else -> "Guarda los últimos ${formatDuration(s.beforeSec)} y lo que sigue. " +
-                (if (prefs.dobleVolumen) "También con dos toques a subir volumen, el widget o la notificación."
+                (if (prefs.dobleVolumen) "También con el widget, la notificación o, con el teléfono bloqueado, dos toques a subir volumen."
                 else "También desde el widget, la notificación o el botón rápido.") +
                 (if (prefs.vozActiva && s.vozEstado == "escuchando") " O di «Eco, recuérdame…»." else "")
         }
@@ -425,6 +427,7 @@ class MainActivity : Activity() {
             !prefs.dobleVolumen -> "Apagado." to C_MUTED
             !s.running || s.paused || s.volumenEstado == "espera" -> "Se activa cuando Eco está escuchando." to C_MUTED
             s.volumenEstado == "llamada" -> "En pausa durante la llamada." to C_MUTED
+            s.volumenEstado == "en_uso" -> "Funciona con el teléfono bloqueado o aquí, dentro de Eco." to C_MUTED
             s.volumenEstado == "musica" -> "En pausa mientras suena música o un video." to C_MUTED
             s.volumenEstado == "sin_audio" -> "Este teléfono no dejó preparar el audio en silencio." to C_WARN
             ahora - s.volumenDobleMs < 60_000 ->
@@ -434,7 +437,8 @@ class MainActivity : Activity() {
                 2 -> "Vi 2 toques, pero separados. Hazlos un poco más rápido."
                 else -> "Vi ${s.volumenToques} toques: eso es subir el volumen. Para guardar son solo 2."
             } to C_WARN
-            else -> "Listo, también con la pantalla apagada. Pruébalo: dos toques rápidos." to C_MUTED
+            else -> ("Listo. Funciona con el teléfono bloqueado o la pantalla apagada; mientras usas otras apps se " +
+                "pausa para no callar sus sonidos. Pruébalo aquí: dos toques rápidos.") to C_MUTED
         }
         volumenEstado.text = texto
         volumenEstado.setTextColor(color)
@@ -1345,7 +1349,7 @@ class MainActivity : Activity() {
         card.addView(
             label(
                 "Eco suelta el micrófono mientras otra app graba (notas de voz, videos, dictado), en llamadas y videollamadas, " +
-                    "y mientras usas WhatsApp, la cámara, Instagram, TikTok y apps así (para que suenen sus stickers y audios). " +
+                    "y mientras usas WhatsApp, la cámara, Instagram, TikTok y apps así. " +
                     "Vuelve a escuchar solo unos segundos después. Mientras tanto no se guarda nada.",
                 13f, C_MUTED
             ).apply { setLineSpacing(0f, 1.2f) },

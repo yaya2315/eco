@@ -21,9 +21,9 @@ import android.provider.MediaStore
  *  1. Otra app empieza a grabar (WhatsApp, la cámara, el dictado de Google…): Android lo avisa al instante.
  *  2. Estás en una llamada o videollamada (normal, WhatsApp, Meet…).
  *  3. Abriste una app que usa el micrófono o reproduce sonidos (WhatsApp, la cámara, Instagram, TikTok…).
- *     Algunas apps ni siquiera intentan grabar si ven el micrófono ocupado, y otras no suenan mientras Eco
- *     "reproduce" su silencio (lo del doble toque a volumen). Para saber qué app tienes en pantalla, Android
- *     pide el permiso «Acceso al uso»; sin él funcionan solo 1 y 2.
+ *     Algunas apps ni siquiera intentan grabar si ven el micrófono ocupado. Para saber qué app tienes en
+ *     pantalla, Android pide el permiso «Acceso al uso»; sin él funcionan solo 1 y 2. (Los sonidos de los
+ *     stickers no dependen de esto: VolumeKeys suelta su silencio en cuanto desbloqueas el teléfono.)
  * Cuando todo termina, espera unos segundos y Eco vuelve a escuchar. Mientras está cedido, nada se graba.
  */
 class CederMicrofono(private val context: Context, private val alCambiar: () -> Unit) {
@@ -31,6 +31,9 @@ class CederMicrofono(private val context: Context, private val alCambiar: () -> 
     companion object {
         /** Segundos de calma antes de volver a tomar el micrófono (para no saltar entre apps). */
         private const val SOLTAR_MS = 3_000L
+
+        /** Android a veces anota con retraso qué app abriste: se vuelve a mirar un poco hacia atrás. */
+        private const val TRASLAPE_MS = 5_000L
 
         /** MediaRecorder.AudioSource.HOTWORD (oculto en el SDK): el «Ok Google» que escucha de fondo. */
         private const val FUENTE_HOTWORD = 1999
@@ -171,7 +174,7 @@ class CederMicrofono(private val context: Context, private val alCambiar: () -> 
             return null
         }
         val ahora = System.currentTimeMillis()
-        val desde = if (eventosDesde == 0L) ahora - 10 * 60_000L else eventosDesde
+        val desde = if (eventosDesde == 0L) ahora - 10 * 60_000L else eventosDesde - TRASLAPE_MS
         try {
             val eventos = usos.queryEvents(desde, ahora)
             val e = UsageEvents.Event()

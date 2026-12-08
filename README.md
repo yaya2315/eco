@@ -239,7 +239,7 @@ Atajos: `Ctrl + Enter` guarda, `Esc` cancela.
 
 **Widget.** Mantén presionada la pantalla de inicio › **Widgets** › **Eco**. Muestra si Eco está escuchando y tiene un botón grande de **Guardar momento** (o *Encender* / *Reanudar*, según cómo esté).
 
-**Doble toque a subir volumen.** Con Eco escuchando, exactamente dos toques rápidos a **subir volumen** guardan un momento, aunque la pantalla esté apagada y el teléfono en la bolsa. Sientes la misma vibración corta y el volumen vuelve a donde estaba. Un toque, tres o el botón sostenido suben el volumen como siempre. Para que Android le pase los botones con la pantalla apagada, Eco reproduce silencio absoluto mientras escucha (gasta un poquito más de batería). Si el volumen multimedia está al máximo, Eco lo baja 2 pasos mientras no suena nada y te los devuelve apenas pones música. Mientras suena música o un video, y durante llamadas, se pausa. Se apaga en la app, en el ícono del cronómetro; debajo del interruptor te dice qué vio cuando lo pruebas.
+**Doble toque a subir volumen.** Con Eco escuchando, exactamente dos toques rápidos a **subir volumen** guardan un momento con la pantalla apagada o bloqueada y el teléfono en la bolsa. Sientes la misma vibración corta y el volumen vuelve a donde estaba. Un toque, tres o el botón sostenido suben el volumen como siempre. Para que Android le pase los botones con la pantalla apagada, Eco reproduce silencio absoluto mientras escucha y el teléfono está bloqueado (gasta un poquito más de batería). **Con el teléfono desbloqueado se pausa**, porque ese silencio puede hacer que WhatsApp no reproduzca los stickers con sonido; ahí usa el widget, la notificación o la voz (dentro de la app de Eco sí funciona, para probarlo). Si el volumen multimedia está al máximo, Eco lo baja 2 pasos mientras no suena nada y te los devuelve apenas desbloqueas o pones música. Mientras suena música o un video, y durante llamadas, se pausa. Se apaga en la app, en el ícono del cronómetro; debajo del interruptor te dice qué vio cuando lo pruebas.
 
 **Alertas de salud.** Cada 5 minutos Eco revisa sus piezas y te avisa por Telegram (una vez, y otra si sigue igual 12 horas después) cuando:
 - Ollama no responde o le falta un modelo;
@@ -348,7 +348,8 @@ Mientras Eco escucha, el micrófono está ocupado. Por eso Eco **se pausa solo u
 
 - **Otra app graba:** notas de voz de WhatsApp, videos con la cámara, la grabadora, el dictado del teclado. Eco suelta el micrófono al instante.
 - **Llamadas y videollamadas:** normales, de WhatsApp, Meet, Zoom, Teams… Eco se pausa toda la llamada.
-- **Abres una app que graba o suena:** WhatsApp (para que suenen los stickers y audios), la cámara, Instagram, TikTok, Telegram, Snapchat y apps así. Esto necesita un permiso extra: en la app de Eco toca **Dar «Acceso al uso»** y activa Eco en la lista. Sin ese permiso Eco igual se pausa cuando otra app graba y en llamadas, pero no sabe que abriste WhatsApp.
+- **Abres una app que graba o suena:** WhatsApp, la cámara, Instagram, TikTok, Telegram, Snapchat y apps así. Así no ven el micrófono ocupado y te dejan grabar. Esto necesita un permiso extra: en la app de Eco toca **Dar «Acceso al uso»** y activa Eco en la lista. Sin ese permiso Eco igual se pausa cuando otra app graba y en llamadas, pero no sabe que abriste WhatsApp.
+- **Sonidos de otras apps (stickers de WhatsApp):** al desbloquear el teléfono, Eco apaga el silencio que usa para el doble toque de volumen. No necesita permisos.
 
 Mientras está en pausa, la notificación, el widget y la app dicen **«En pausa un momento»** y por qué. Nada de ese rato se guarda. Si una reunión está grabando, Eco **no** se pausa (para no cortarla). Lo apagas o lo enciendes en la app con **Pausar solo para no estorbar a otras apps**.
 
@@ -575,7 +576,8 @@ Todo corre en tu laptop, gratis y sin mandar tus grabaciones a nadie. El precio 
 | Falla la compilación en Actions | Copia el error del log y pásamelo. |
 | Google dice `redirect_uri_mismatch` o «cliente no válido» | El cliente de Google Cloud tiene que ser de tipo **App de escritorio** (paso 10.5), no «Aplicación web». |
 | Google te desconecta cada semana | La app quedó «en prueba»: en Google Cloud › **Público** toca **Publicar app** y vuelve a conectar. |
-| No suenan los stickers de WhatsApp o no puedo grabar con Eco encendido | En la app revisa que esté activo **Pausar solo para no estorbar a otras apps** y dale el permiso **«Acceso al uso»**. |
+| No suenan los stickers de WhatsApp con Eco encendido | Actualiza la app de Eco a la **1.3.31** o más nueva. |
+| No puedo grabar con Eco encendido | En la app revisa que esté activo **Pausar solo para no estorbar a otras apps** y dale el permiso **«Acceso al uso»**. |
 | La app no ofrece Actualizar | Revisa en el panel la fila **App del teléfono**. Si dice que el token no sirve, crea otro (paso 11). La versión nueva tarda hasta media hora en llegar a la laptop. |
 
 ## Lo que viene
