@@ -205,7 +205,64 @@ ENTRADA = DATOS / "entrada"
 AUDIOS = DATOS / "audios"
 DB_PATH = DATOS / "eco.db"
 NOTAS = BASE / "notas"
-COLA: "queue.Queue" = queue.Queue()
+RE_PARTE = re.compile(r"_p\d{3}$")
+
+
+def grupo_de(nombre: str) -> str:
+    """Lo que va junto en la fila: un momento solo, o todas las partes de una reunión o clase
+    ("reu_20261208_101500_p003.m4a" -> "reu_20261208_101500")."""
+    return RE_PARTE.sub("", Path(nombre).stem)
+
+
+class ColaEco(queue.Queue):
+    """La fila de lo que la laptop tiene que procesar. Va en orden de llegada, salvo lo que eliges con
+    [adelantar]: eso pasa al frente (si es una reunión o clase, todas sus partes, también las que lleguen
+    después). Lo último que eliges va antes que lo que elegiste antes. Lo que se está procesando no se corta."""
+
+    PRIMERO_HORAS = 12   # cuánto tiempo siguen pasando al frente las partes que llegan de algo que elegiste
+
+    def _init(self, maxsize):
+        super()._init(maxsize)
+        self.primeros: dict[str, float] = {}   # grupo -> hasta cuándo va primero (el último elegido queda al final)
+
+    def _rango(self, x) -> int:
+        orden = list(self.primeros)
+        if isinstance(x, Path):
+            g = grupo_de(x.name)
+            if g in self.primeros:
+                return len(orden) - 1 - orden.index(g)
+        return len(orden)
+
+    def _ordenar(self) -> None:
+        vence = time.time()
+        for g in [g for g, hasta in self.primeros.items() if hasta < vence]:
+            del self.primeros[g]
+        if self.primeros:
+            self.queue = type(self.queue)(sorted(self.queue, key=self._rango))   # sorted es estable: lo demás no se mueve
+
+    def _put(self, item):
+        self.queue.append(item)
+        if self.primeros and isinstance(item, Path) and grupo_de(item.name) in self.primeros:
+            self._ordenar()
+
+    def adelantar(self, grupo: str) -> int:
+        """Pone ese grupo primero en la fila. Devuelve cuántos archivos suyos estaban esperando."""
+        with self.mutex:
+            self.primeros.pop(grupo, None)
+            self.primeros[grupo] = time.time() + self.PRIMERO_HORAS * 3600
+            self._ordenar()
+            return sum(1 for x in self.queue if isinstance(x, Path) and grupo_de(x.name) == grupo)
+
+    def lista(self) -> list:
+        with self.mutex:
+            return list(self.queue)
+
+    def es_primero(self, grupo: str) -> bool:
+        with self.mutex:
+            return self.primeros.get(grupo, 0) >= time.time()
+
+
+COLA: ColaEco = ColaEco()
 CLASE = None  # grabadora del modo clase (se crea al arrancar)
 
 
@@ -3400,6 +3457,128 @@ def trabajador() -> None:
             COLA.task_done()
 
 
+# ════════════════════════════ La fila (qué va primero) ════════════════════════════
+
+MESES_CORTOS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+RE_HORA_NOMBRE = re.compile(r"(\d{8})_(\d{6})")
+
+
+def _meta_de(ruta: Path) -> dict:
+    try:
+        meta = json.loads(ruta.with_suffix(".json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def _cuando_de(ruta: Path, meta: dict) -> datetime | None:
+    """Cuándo se grabó: lo que dice el teléfono, o la hora del nombre del archivo, o cuándo llegó."""
+    try:
+        if meta.get("inicio_ms"):
+            return datetime.fromtimestamp(float(meta["inicio_ms"]) / 1000, TZ)
+    except (TypeError, ValueError, OSError):
+        pass
+    m = RE_HORA_NOMBRE.search(ruta.name)
+    if m:
+        try:
+            return datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S").replace(tzinfo=TZ)
+        except ValueError:
+            pass
+    try:
+        return datetime.fromtimestamp(ruta.stat().st_mtime, TZ)
+    except OSError:
+        return None
+
+
+def _fila_tipo(ruta: Path, meta: dict) -> tuple[str, str]:
+    """(tipo, cómo se llama): "reunion", "clase", "foto", "telegram" o "momento"."""
+    sesion = meta.get("sesion") if isinstance(meta.get("sesion"), dict) else {}
+    n = ruta.name.lower()
+    if sesion.get("tipo") == "clase" or n.startswith("clase_"):
+        return "clase", "Clase"
+    if sesion or n.startswith("reu_"):
+        return "reunion", "Reunión"
+    if ruta.suffix.lower() in EXT_IMAGEN:
+        return "foto", "Foto"
+    if n.startswith("tg_"):
+        return "telegram", "Nota de Telegram"
+    return "momento", "Momento"
+
+
+def _fila_item(rutas: list[Path], hoy: date) -> dict:
+    primera = rutas[0]
+    meta = _meta_de(primera)
+    tipo, nombre = _fila_tipo(primera, meta)
+    cuando = _cuando_de(primera, meta)
+    segundos = 0.0
+    for r in rutas:
+        try:
+            segundos += float((meta if r is primera else _meta_de(r)).get("duracion_s") or 0)
+        except (TypeError, ValueError):
+            pass
+    dia = ""
+    if cuando:
+        d = cuando.date()
+        dia = "" if d == hoy else "ayer" if d == hoy - timedelta(days=1) else f"{d.day} {MESES_CORTOS[d.month - 1]}"
+    texto = nombre + (f" de las {cuando:%H:%M}" if cuando else "") + (f", {dia}" if dia else "")
+    detalle = []
+    if len(rutas) > 1:
+        detalle.append(f"{len(rutas)} partes")
+    if segundos >= 60:
+        detalle.append(_dur_humana(segundos))
+    elif segundos > 0:
+        detalle.append(f"{round(segundos)} s")
+    grupo = grupo_de(primera.name)
+    return {"grupo": grupo, "tipo": tipo, "texto": texto, "detalle": " · ".join(detalle), "partes": len(rutas),
+            "primero": COLA.es_primero(grupo)}
+
+
+def api_fila() -> dict:
+    """Lo que la laptop está procesando y lo que espera, en el orden en que va a ir (para elegir qué va primero)."""
+    hoy = ahora().date()
+    grupos: dict[str, list[Path]] = {}
+    analisis = 0
+    for x in COLA.lista():
+        if isinstance(x, Path):
+            grupos.setdefault(grupo_de(x.name), [])
+            if x not in grupos[grupo_de(x.name)]:   # el mismo archivo dos veces (un reintento) cuenta una
+                grupos[grupo_de(x.name)].append(x)
+        else:
+            analisis += 1   # cerrar una reunión o clase: el análisis final, sin archivo propio
+    actual = ESTADO.get("procesando")
+    procesando = None
+    if actual == "sesión":
+        procesando = {"texto": "Analizando una reunión o clase", "detalle": ""}
+    elif actual:
+        ruta = ENTRADA / actual
+        procesando = _fila_item([ruta], hoy) if ruta.exists() else {"texto": actual, "detalle": ""}
+        espera = len(grupos.get(grupo_de(actual), []))   # las otras partes de esa misma reunión, que esperan
+        if espera:
+            extra = "falta 1 parte" if espera == 1 else f"faltan {espera} partes"
+            procesando["detalle"] = " · ".join(x for x in (procesando["detalle"], extra) if x)
+    fila = [_fila_item(rutas, hoy) for rutas in grupos.values() if rutas]
+    return {"ok": True, "procesando": procesando, "fila": fila, "analisis": analisis}
+
+
+def api_fila_primero(grupo: str) -> dict:
+    """Pone primero en la fila un momento, o una reunión o clase completa. Queda anotado en sus archivos, así que
+    sigue primero aunque Eco se reinicie."""
+    grupo = str(grupo or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", grupo):   # un nombre de archivo sin extensión, nada más
+        raise ValueError("grupo inválido")
+    for x in COLA.lista():
+        if isinstance(x, Path) and grupo_de(x.name) == grupo and x.exists():
+            meta = _meta_de(x)
+            if not meta.get("primero"):
+                try:
+                    x.with_suffix(".json").write_text(json.dumps({**meta, "primero": True}), encoding="utf-8")
+                except OSError:
+                    pass
+    movidos = COLA.adelantar(grupo)
+    log.info("Pusiste primero en la fila: %s (%d archivos)", grupo, movidos)
+    return {**api_fila(), "movidos": movidos}
+
+
 def descargar_modelo() -> None:
     """Baja el modelo de Whisper con calma, reintentando si el internet se corta."""
     modelo = CFG["whisper"]["modelo"]
@@ -4055,12 +4234,21 @@ def _chat_ficha(c, its, ligera: bool | None = None) -> str:
     return "\n\n".join(partes)
 
 
-def _chat_sistema(c, ficha: str, entera: str | None, larga: bool = False) -> str:
+def _chat_sistema(c, ficha: str, entera: str | None, larga: bool = False, detallada: bool = False) -> str:
     """Las instrucciones y las notas de la grabación. Siempre iguales dentro de una misma conversación (así la IA
-    puede reusar lo que ya leyó). larga=True: respuesta completa y ordenada (Ollama); si no, corta (Gemini)."""
+    puede reusar lo que ya leyó). larga=True: respuesta completa y ordenada (Ollama); detallada=True: a fondo, con
+    todo lo que se dijo del tema (Gemini detallada); si no, corta (Gemini)."""
     nombre = CFG["usuario"]["nombre"]
     tipo = TIPOS_SESION.get(c["origen"], "Reunión").lower()
-    if larga:
+    if detallada:
+        forma = (f"Contesta a fondo, con todo lo que se dijo del tema en la {tipo}: empieza con la respuesta directa en "
+                 f"dos o tres frases; después explica en secciones cortas, cada una con un título en una línea que "
+                 f"termina en «:», y debajo viñetas (cada una empieza con «- ») con los detalles, el porqué, los "
+                 f"ejemplos, nombres, cifras, fechas y acuerdos que se mencionaron, en el orden en que se dijeron. "
+                 f"Si hubo dudas, desacuerdos o cosas que quedaron sin resolver, dilo. Al final, si aplica, una "
+                 f"sección «Pendiente:» con qué quedó por hacer, quién y para cuándo. Entre 300 y 700 palabras según "
+                 f"cuánto se haya hablado del tema; si se habló poco, no rellenes.")
+    elif larga:
         forma = (f"Contesta completo y bien ordenado: empieza con la respuesta directa en una o dos frases; después los "
                  f"detalles en viñetas cortas (cada una empieza con «- »), agrupadas por tema si hay varios; al final, si "
                  f"aplica, lo que quedó pendiente. Hasta unas 250 palabras.")
@@ -4097,25 +4285,33 @@ def _cita(transcripcion: str, hora: str) -> str | None:
 def motores_chat() -> list[dict]:
     """Las IA que pueden responder preguntas a una reunión, para elegir en el panel y en la app."""
     local = {"claude": "Claude", "gemini": "Gemini"}.get(str(CFG["ia"].get("proveedor")).lower(), "Ollama")
-    return [{"clave": "gemini", "nombre": "Gemini", "detalle": "Rápida y corta", "disponible": bool(_gemini_clave())},
+    con_clave = bool(_gemini_clave())
+    return [{"clave": "gemini", "nombre": "Gemini", "detalle": "Rápida y corta", "disponible": con_clave},
+            {"clave": "gemini_detalle", "nombre": "Gemini", "detalle": "Detallada", "disponible": con_clave},
             {"clave": "ollama", "nombre": local, "detalle": "Larga y ordenada", "disponible": True}]
 
 
+MOTORES_CHAT = ("gemini", "gemini_detalle", "ollama")
+
+
 def motor_chat(pedido: str | None = None) -> str:
-    """El motor que va a responder: el que elegiste si se puede; si no, Gemini cuando está encendido para preguntas."""
-    if pedido == "ollama" or (pedido == "gemini" and _gemini_clave()):
+    """El motor que va a responder: el que elegiste si se puede; si no, Gemini cuando está encendido para preguntas.
+    "gemini_detalle" es Gemini respondiendo a fondo (más largo; tarda un poco más)."""
+    if pedido == "ollama" or (pedido in ("gemini", "gemini_detalle") and _gemini_clave()):
         return pedido
     return "gemini" if _gemini_para_preguntas() else "ollama"
 
 
 def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None,
                          motor: str | None = None) -> tuple[str, list[dict], str]:
-    """La respuesta a una pregunta sobre una reunión o clase, de qué parte de la grabación salió y quién respondió.
-    Gemini responde en segundos y corto, leyendo todo; Ollama tarda más y responde largo y ordenado.
-    Si pediste Gemini y no puede (sin internet o sin cupo), responde Ollama."""
-    if motor_chat(motor) == "gemini" and time.time() >= _gemini["pausa_hasta"]:
+    """La respuesta a una pregunta sobre una reunión o clase, de qué parte de la grabación salió y quién respondió
+    ("gemini" u "ollama"). Gemini responde en segundos, leyendo todo: corto, o a fondo si pediste «Detallada»;
+    Ollama tarda más y responde largo y ordenado. Si pediste Gemini y no puede (sin internet o sin cupo), responde Ollama."""
+    pedido = motor_chat(motor)
+    if pedido in ("gemini", "gemini_detalle") and time.time() >= _gemini["pausa_hasta"]:
         try:
-            return (*_responder_en_reunion(cid, pregunta, antes_de, con_gemini=True), "gemini")
+            return (*_responder_en_reunion(cid, pregunta, antes_de, con_gemini=True,
+                                           detallada=pedido == "gemini_detalle"), "gemini")
         except LookupError:
             raise
         except Exception as ex:
@@ -4123,7 +4319,8 @@ def responder_en_reunion(cid: int, pregunta: str, antes_de: int | None = None,
     return (*_responder_en_reunion(cid, pregunta, antes_de, con_gemini=False), "ollama")
 
 
-def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gemini: bool) -> tuple[str, list[dict]]:
+def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gemini: bool,
+                          detallada: bool = False) -> tuple[str, list[dict]]:
     with closing(db()) as con:
         c = con.execute("SELECT * FROM capturas WHERE id=?", (cid,)).fetchone()
         if not c:
@@ -4186,7 +4383,8 @@ def _responder_en_reunion(cid: int, pregunta: str, antes_de: int | None, con_gem
     usuario += f"Pregunta de {nombre}: {pregunta}"
 
     if con_gemini:
-        crudo = _llamar_gemini(_chat_sistema(c, ficha, entera), usuario, json_mode=True, max_tokens=500, respaldo=False)
+        crudo = _llamar_gemini(_chat_sistema(c, ficha, entera, detallada=detallada), usuario, json_mode=True,
+                               max_tokens=3000 if detallada else 500, respaldo=False)
     else:
         crudo = llamar_ia(_chat_sistema(c, ficha, entera, larga=True), usuario, json_mode=True, max_tokens=900)
     try:
@@ -7149,6 +7347,8 @@ p{{margin:0;color:#A3A3BA}}a{{display:inline-block;margin-top:24px;color:#B8AEFF
                 return self._json(401, {"ok": False, "error": "token"})
             if ruta == "/api/estado":
                 return self._json(200, api_estado(self._es_local()))
+            if ruta == "/api/fila":         # lo que la laptop está procesando y lo que espera (panel y app)
+                return self._json(200, api_fila())
             if ruta == "/api/reuniones":   # el apartado Reuniones del panel (y la app)
                 return self._json(200, api_reuniones((params.get("tipo") or "todas")[:10]))
             if ruta == "/api/chat":        # la conversación con una reunión o clase
@@ -7233,6 +7433,11 @@ p{{margin:0;color:#A3A3BA}}a{{display:inline-block;margin-top:24px;color:#B8AEFF
                 except (KeyError, TypeError, ValueError):
                     return self._json(400, {"ok": False})
                 return self._json(200 if ok else 404, {"ok": ok})
+            if ruta == "/api/fila/primero":
+                try:
+                    return self._json(200, api_fila_primero(str(datos.get("grupo") or "")))
+                except ValueError:
+                    return self._json(400, {"ok": False})
             if ruta.startswith("/api/finanzas/"):
                 try:
                     return self._json(*api_finanzas_cambio(ruta[len("/api/finanzas/"):], datos))
@@ -7281,7 +7486,7 @@ p{{margin:0;color:#A3A3BA}}a{{display:inline-block;margin-top:24px;color:#B8AEFF
                 if not pregunta:
                     return self._json(400, {"ok": False, "error": "Escribe una pregunta."})
                 try:
-                    motor = str(datos.get("motor") or "") if datos.get("motor") in ("gemini", "ollama") else None
+                    motor = str(datos.get("motor") or "") if datos.get("motor") in MOTORES_CHAT else None
                     return self._json(200, chat_preguntar(cid, pregunta, motor))
                 except LookupError:
                     return self._json(404, {"ok": False, "error": "Esa grabación ya no existe."})
@@ -7369,6 +7574,8 @@ p{{margin:0;color:#A3A3BA}}a{{display:inline-block;margin-top:24px;color:#B8AEFF
             return self._json(400, {"ok": False, "error": "incompleto"})
         destino.with_suffix(".json").write_text(json.dumps(meta), encoding="utf-8")
         parcial.replace(destino)
+        if meta.get("primero"):   # lo elegiste en el teléfono para que fuera primero: también pasa al frente aquí
+            COLA.adelantar(grupo_de(archivo))
         COLA.put(destino)
         ESTADO["ultimo_audio"] = ahora().isoformat(timespec="seconds")
         log.info("Llegó %s desde el teléfono", archivo)
@@ -7871,6 +8078,8 @@ def arrancar(consola: bool = True) -> ServidorEco:
             log.exception("No pude rescatar grabaciones a medias")
     for f in sorted(ENTRADA.iterdir()):  # lo que quedó pendiente la última vez
         if f.suffix.lower() in EXT_AUDIO + EXT_IMAGEN:
+            if _meta_de(f).get("primero"):   # lo habías elegido para que fuera primero: sigue primero
+                COLA.adelantar(grupo_de(f.name))
             COLA.put(f)
     retomar_analisis_cortados()
     threading.Thread(target=reindexar_si_hace_falta, name="indice", daemon=True).start()

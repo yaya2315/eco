@@ -91,7 +91,13 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(K_CEDER, true)
         set(value) = sp.edit().putBoolean(K_CEDER, value).apply()
 
-    /** Quién responde las preguntas a una reunión: "gemini" (rápida y corta) u "ollama" (larga y ordenada). "" = lo que diga la laptop. */
+    /** Lo que elegiste subir primero: un momento ("eco_20261208_101500") o una reunión completa ("reu_…"). "" = en orden. */
+    var subirPrimero: String
+        get() = sp.getString(K_SUBIR_PRIMERO, "") ?: ""
+        set(value) = sp.edit().putString(K_SUBIR_PRIMERO, value).apply()
+
+    /** Quién responde las preguntas a una reunión: "gemini" (rápida y corta), "gemini_detalle" (Gemini a fondo)
+     *  u "ollama" (larga y ordenada). "" = lo que diga la laptop. */
     var motorChat: String
         get() = sp.getString(K_MOTOR_CHAT, "") ?: ""
         set(value) = sp.edit().putString(K_MOTOR_CHAT, value).apply()
@@ -120,6 +126,7 @@ class Prefs(context: Context) {
         private const val K_AVISO = "aviso_version"
         private const val K_AVISO_MS = "aviso_version_ms"
         private const val K_MOTOR_CHAT = "motor_chat"
+        private const val K_SUBIR_PRIMERO = "subir_primero"
         private const val K_CEDER = "ceder_microfono"
         private const val K_DOBLE_VOLUMEN = "doble_volumen"
         private const val K_PRESTADO = "volumen_prestado"

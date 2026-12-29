@@ -100,6 +100,12 @@ class EcoService : Service() {
 
         fun isUploadable(f: File) = f.name.endsWith(".wav") || f.name.endsWith(".m4a")
 
+        private val RE_PARTE = Regex("_p\\d{3}$")
+
+        /** Lo que va junto en la fila: un momento solo, o todas las partes de una reunión
+         *  ("reu_20261208_101500_p003.m4a" -> "reu_20261208_101500"). Igual que en la laptop. */
+        fun grupoDe(nombre: String): String = RE_PARTE.replace(nombre.substringBeforeLast('.'), "")
+
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
@@ -1007,18 +1013,37 @@ class EcoService : Service() {
         }
     }
 
+    /**
+     * Sube lo pendiente, en orden de grabación. Lo que elegiste subir primero (un momento o una reunión completa)
+     * va antes que todo y le dice a la laptop que también lo procese primero.
+     */
     private fun uploadPending() {
         val dir = pendingDir(this)
-        val files = (dir.listFiles() ?: emptyArray()).filter { isUploadable(it) }.sortedBy { it.name }
-        if (files.isEmpty()) return
+        if ((dir.listFiles() ?: emptyArray()).none { isUploadable(it) }) return
         if (prefs.server.isBlank()) {
             EcoState.lastUpload = "Falta la dirección de tu laptop"
             EcoState.lastUploadOk = false
             return
         }
-        for (wav in files) {
+        val intentados = HashSet<String>()
+        while (true) {
+            // Se vuelve a mirar en cada vuelta: si eliges otra cosa mientras sube, esa va enseguida.
+            val primero = prefs.subirPrimero
+            val wav = (dir.listFiles() ?: emptyArray())
+                .filter { isUploadable(it) && it.name !in intentados }
+                .minWithOrNull(compareBy<File>({ primero.isEmpty() || grupoDe(it.name) != primero }, { it.name }))
+                ?: break
+            intentados.add(wav.name)
             val meta = File(dir, wav.nameWithoutExtension + ".json")
-            val result = Net.upload(prefs.server, prefs.token, wav, if (meta.exists()) meta.readText() else null)
+            var metaTexto = if (meta.exists()) meta.readText() else null
+            if (primero.isNotEmpty() && grupoDe(wav.name) == primero) {
+                metaTexto = try {
+                    JSONObject(metaTexto ?: "{}").put("primero", true).toString()
+                } catch (_: Exception) {
+                    metaTexto
+                }
+            }
+            val result = Net.upload(prefs.server, prefs.token, wav, metaTexto)
             if (result.ok) {
                 wav.delete()
                 meta.delete()
@@ -1030,6 +1055,13 @@ class EcoService : Service() {
                 EcoState.lastUploadOk = false
                 break
             }
+        }
+        // Ya subió todo lo que elegiste (y no es la reunión que sigue grabando): la fila vuelve a ir en orden.
+        val primero = prefs.subirPrimero
+        if (primero.isNotEmpty() && !(EcoState.reunionInicioMs > 0 && reunionClave == primero) &&
+            (dir.listFiles() ?: emptyArray()).none { isUploadable(it) && grupoDe(it.name) == primero }
+        ) {
+            prefs.subirPrimero = ""
         }
     }
 

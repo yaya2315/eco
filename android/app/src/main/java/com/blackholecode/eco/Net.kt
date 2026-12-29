@@ -250,6 +250,13 @@ object Net {
         }
     }
 
+    /** Lo que la laptop está procesando y lo que espera, en orden (una laptop vieja responde 404). */
+    fun fila(server: String, token: String): Respuesta? = leer(server, token, "/api/fila")
+
+    /** Pone primero en la fila de la laptop un momento o una reunión completa. true si la laptop lo hizo. */
+    fun filaPrimero(server: String, token: String, grupo: String): Boolean =
+        enviar(server, token, "/api/fila/primero", JSONObject().put("grupo", grupo))?.codigo == 200
+
     /** Todo lo que tienes por hacer (lo mismo que la columna Pendientes del panel). */
     fun pendientes(server: String, token: String): Lista? = leerLista(server, token, "/api/pendientes")
 

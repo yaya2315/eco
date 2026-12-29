@@ -540,6 +540,20 @@ a.boton-principal { display: grid; place-items: center; text-decoration: none; }
 .mini-form .copiar { margin: 0; min-height: 40px; padding: 0 var(--s3); flex: none; }
 
 /* ── Confirmación y avisos ── */
+/* ── La fila: qué va primero ── */
+.estado-fila { min-height: 24px; padding: 0; border: 0; background: none; color: var(--acento-suave); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.estado-fila:hover { color: var(--text); }
+.fila-dialogo { width: min(560px, calc(100vw - 32px)); text-align: left; }
+.fila-lista { display: grid; gap: var(--s2); margin: var(--s5) 0 0; padding: 0; list-style: none; }
+.fila-lista li { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.fila-lista li.ahora { border-color: rgba(240, 110, 115, 0.35); }
+.fila-info { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.fila-info strong { font-weight: 600; }
+.fila-info small { color: var(--faint); font-size: var(--t-xs); }
+.fila-marca { flex: none; padding: 0 var(--s2); color: var(--acento-suave); font-size: var(--t-xs); font-weight: 600; white-space: nowrap; }
+.fila-lista .boton-texto { flex: none; min-height: 40px; }
+.fila-vacia { color: var(--muted); }
+
 .confirmar { text-align: left; }
 .confirmar p { margin-top: var(--s3); }
 .acciones-dialogo { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s5); }
@@ -1064,6 +1078,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .reu-motor-titulo { color: var(--faint); font-size: var(--t-xs); }
 .reu-motor .modos button { display: inline-flex; align-items: baseline; gap: 6px; }
 .reu-motor .modos button span { font-weight: 400; color: var(--faint); }
+.reu-motor .modos button em, .reu-motor .modos button b { font: inherit; }
+.reu-motor .modos button b { display: none; }   /* el nombre corto, para pantallas angostas */
 .reu-motor .modos button[aria-pressed="true"] span { color: var(--muted); }
 .reu-motor .modos button:disabled { opacity: .45; cursor: default; }
 .reu-motor:not([hidden]) + .reu-escribir { border-top: 0; padding-top: var(--s2); }
@@ -1098,7 +1114,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .reu-msg { max-width: 92%; }
   .reu-nota { padding-inline: var(--s4); }
   .reu-motor-titulo { display: none; }
-  .reu-motor .modos button span { display: none; }
+  .reu-motor .modos button span, .reu-motor .modos button em { display: none; }
+  .reu-motor .modos button b { display: inline; }
 }
 /* Computadora: todo a la vista; solo la lista y los mensajes bajan por dentro. */
 @media (min-width: 1100px) and (min-height: 600px) {
@@ -1465,6 +1482,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   </div>
 </dialog>
 
+<dialog class="conectar fila-dialogo" id="fila" aria-labelledby="fila-titulo" aria-describedby="fila-nota">
+  <h2 id="fila-titulo">Lo que espera tu laptop</h2>
+  <p id="fila-nota">Va en orden de llegada. Toca <strong>Primero</strong> en lo que necesites ya: lo que se está procesando termina y sigue eso. En una reunión o clase pasan adelante todas sus partes, también las que todavía no llegan.</p>
+  <ol class="fila-lista" id="fila-lista" aria-live="polite"></ol>
+  <div class="acciones-dialogo">
+    <button class="boton-texto" type="button" id="fila-cerrar">Cerrar</button>
+  </div>
+</dialog>
+
 <dialog class="visor" id="visor" aria-label="Foto">
   <img id="visor-img" alt="">
   <button class="cerrar" type="button" id="visor-cerrar">Cerrar</button>
@@ -1576,6 +1602,65 @@ function confirmar({ titulo, texto, boton }) {
   });
 }
 
+/* ── La fila de la laptop: qué va primero ── */
+const fila = { reloj: null, ocupado: false };
+
+function pintarFila(d) {
+  const lista = $("fila-lista");
+  let html = "";
+  if (d.procesando) {
+    html += `<li class="ahora"><span class="fila-info"><strong>${esc(d.procesando.texto)}</strong>
+      <small>${esc(["Procesando ahora", d.procesando.detalle].filter(Boolean).join(" · "))}</small></span></li>`;
+  }
+  html += (d.fila || []).map((x, i) => {
+    const accion = i === 0
+      ? `<span class="fila-marca">${x.primero ? "Elegido · sigue" : "Sigue"}</span>`
+      : `<button class="boton-texto" type="button" data-primero="${esc(x.grupo)}" aria-label="Poner primero: ${esc(x.texto)}">Primero</button>`;
+    return `<li><span class="fila-info"><strong>${esc(x.texto)}</strong>${x.detalle || x.primero
+      ? `<small>${esc([x.detalle, i > 0 && x.primero ? "elegido" : ""].filter(Boolean).join(" · "))}</small>` : ""}</span>${accion}</li>`;
+  }).join("");
+  if (!(d.fila || []).length) {
+    html += `<li class="fila-vacia">${d.procesando ? "Nada más en espera: cuando termine esto, la laptop queda libre." : "No hay nada en espera."}</li>`;
+  }
+  if (d.analisis) html += `<li class="fila-vacia">Y ${plural(d.analisis, "análisis de reunión o clase", "análisis de reuniones o clases")} al final.</li>`;
+  lista.innerHTML = html;
+}
+
+async function cargarFila() {
+  try {
+    pintarFila(await api("/api/fila"));
+  } catch {
+    $("fila-lista").innerHTML = '<li class="fila-vacia">No pude leer la fila. ¿Sigue encendido Eco?</li>';
+  }
+}
+
+function abrirFila() {
+  $("fila").showModal();
+  cargarFila();
+  clearInterval(fila.reloj);
+  fila.reloj = setInterval(() => { if (!fila.ocupado) cargarFila(); }, 4000);
+}
+
+$("estado").addEventListener("click", (ev) => { if (ev.target.closest("[data-ver-fila]")) abrirFila(); });
+$("fila-cerrar").addEventListener("click", () => $("fila").close());
+$("fila").addEventListener("close", () => clearInterval(fila.reloj));
+$("fila-lista").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-primero]");
+  if (!b || fila.ocupado) return;
+  fila.ocupado = true;
+  b.disabled = true;
+  try {
+    pintarFila(await post("/api/fila/primero", { grupo: b.dataset.primero }));
+    avisar("Listo: eso va primero.");
+    $("fila-lista").querySelector("[data-primero]")?.focus();
+  } catch {
+    b.disabled = false;
+    avisar("No pude cambiar el orden. Revisa que Eco siga encendido.", 4000);
+  } finally {
+    fila.ocupado = false;
+  }
+});
+
 function duracionTexto(seg) {
   const s = Math.round(seg);
   if (s >= 3600) return `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")} min`;
@@ -1604,6 +1689,7 @@ function pintarEstado(e) {
   } else if (e.procesando || e.en_cola) {
     caja.dataset.tipo = "procesando";
     texto = `<strong>Procesando un momento</strong>${e.en_cola ? ` y ${plural(e.en_cola, "más en espera", "más en espera")}` : ""}`;
+    if (e.en_cola) texto += `<button type="button" class="estado-fila" data-ver-fila>Elegir qué va primero</button>`;
   } else {
     caja.dataset.tipo = "ok";
     texto = "<strong>Recibiendo momentos</strong>";
@@ -3490,10 +3576,10 @@ async function cargarChat(abajo = false) {
 
 /** Nombre de quien responde (Gemini u Ollama), como lo manda la laptop. */
 function nombreMotor(clave) {
-  return (reu.conv?.motores || []).find((x) => x.clave === clave)?.nombre || (clave === "gemini" ? "Gemini" : clave ? "Ollama" : "");
+  return (reu.conv?.motores || []).find((x) => x.clave === clave)?.nombre || (clave?.startsWith("gemini") ? "Gemini" : clave ? "Ollama" : "");
 }
 function quienHTML(clave) {
-  return clave ? ` · <span class="reu-quien${clave === "gemini" ? " gemini" : ""}">${esc(nombreMotor(clave))}</span>` : "";
+  return clave ? ` · <span class="reu-quien${clave.startsWith("gemini") ? " gemini" : ""}">${esc(nombreMotor(clave))}</span>` : "";
 }
 
 /** El que está elegido: el tuyo si sigue disponible; si no, el que propone la laptop. */
@@ -3509,7 +3595,7 @@ function pintarMotorReu() {
   const elegido = motorReu();
   caja.innerHTML = `<span class="reu-motor-titulo">Responde</span><div class="modos">${lista.map((x) =>
     `<button type="button" data-motor="${esc(x.clave)}" aria-pressed="${x.clave === elegido}"${x.disponible ? ` title="${esc(x.detalle)}"` : ' disabled title="Falta la clave de Gemini en config.toml"'}>
-      ${esc(x.nombre)}<span>${esc(x.detalle)}</span></button>`).join("")}</div>`;
+      <em>${esc(x.nombre)}</em><span>${esc(x.detalle)}</span><b>${esc({ gemini: "Rápida", gemini_detalle: "Detallada" }[x.clave] || x.nombre)}</b></button>`).join("")}</div>`;
 }
 
 function mensajeReuHTML(m) {
@@ -3526,7 +3612,7 @@ function mensajeReuHTML(m) {
   const acciones = m.estado === "error"
     ? `<button type="button" class="reu-boton" data-reintentar="${m.id}">Volver a preguntar</button>`
     : `${citas}<button type="button" class="reu-boton" data-copiar="${m.id}">Copiar</button>`;
-  const cambio = m.pedido === "gemini" && m.motor && m.motor !== "gemini" ? " · Gemini no respondió" : "";
+  const cambio = m.pedido?.startsWith("gemini") && m.motor && m.motor !== "gemini" ? " · Gemini no respondió" : "";
   return `<div class="reu-msg de-eco${m.estado === "error" ? " con-error" : ""}"><p class="reu-firma">${MARCA_ECO}Eco${quienHTML(m.motor)} · ${esc(m.hora)}${cambio}</p>
     <div class="reu-burbuja">${esc(m.texto)}</div><div class="reu-acciones-msg">${acciones}</div>${textos}</div>`;
 }
@@ -3569,10 +3655,11 @@ function pintarChat(abajo = false) {
   }
   $("reu-enviar").disabled = c.pensando || !$("reu-pregunta").value.trim();
   const nota = $("reu-nota");
-  const piensaGemini = c.pensando && c.mensajes.at(-1)?.pedido === "gemini";
+  const pedido = c.mensajes.at(-1)?.pedido || "";
+  const piensaGemini = c.pensando && pedido.startsWith("gemini");   // "gemini" o "gemini_detalle"
   nota.classList.toggle("aviso", Boolean(c.pensando && c.ocupada && !piensaGemini));
   nota.textContent = c.pensando
-    ? (piensaGemini ? "Gemini está leyendo la grabación completa; tarda unos segundos."
+    ? (piensaGemini ? `Gemini está leyendo la grabación completa${pedido === "gemini_detalle" ? " para responder a fondo" : ""}; tarda unos segundos.`
       : c.ocupada ? "Tu laptop está transcribiendo otra grabación: esta respuesta va a tardar más de lo normal."
       : "Ollama está leyendo la grabación en tu laptop; una respuesta larga tarda unos minutos.")
     : r.transcripcion ? (matchMedia("(pointer: coarse)").matches ? "Eco responde con lo que se dijo en la grabación." : "Enter para preguntar · Shift + Enter para otra línea")

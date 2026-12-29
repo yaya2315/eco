@@ -743,6 +743,168 @@ class MainActivity : Activity() {
         connResult.text = "Subiendo lo pendiente…"
     }
 
+    // ───────────────────────── La fila: qué va primero ─────────────────────────
+
+    /** Algo que espera: un momento, o una reunión completa con todas sus partes. */
+    private class EnFila(val grupo: String, val texto: String, val detalle: String)
+
+    /** Lo que espera aquí y en la laptop. Tocas «Primero» en uno y va antes que lo demás. */
+    private fun mostrarFila() {
+        Thread {
+            val aqui = filaLocal()
+            val laptop = if (prefs.server.isBlank()) null else Net.fila(prefs.server, prefs.token)
+            runOnUiThread { if (!isFinishing && !isDestroyed) dialogoFila(aqui, laptop) }
+        }.start()
+    }
+
+    private fun filaLocal(): List<EnFila> {
+        val archivos = (File(filesDir, "pendientes").listFiles() ?: emptyArray())
+            .filter { EcoService.isUploadable(it) }.sortedBy { it.name }
+        val primero = prefs.subirPrimero
+        val grupos = LinkedHashMap<String, MutableList<File>>()
+        for (f in archivos) grupos.getOrPut(EcoService.grupoDe(f.name)) { mutableListOf() }.add(f)
+        return grupos.keys.sortedBy { it != primero }.map { g ->
+            val partes = grupos.getValue(g)
+            var segundos = 0.0
+            for (p in partes) {
+                segundos += try {
+                    org.json.JSONObject(File(p.parentFile, p.nameWithoutExtension + ".json").readText()).optDouble("duracion_s", 0.0)
+                } catch (_: Exception) {
+                    0.0
+                }
+            }
+            val tipo = if (g.startsWith("reu_")) "Reunión" else "Momento"
+            val detalle = listOfNotNull(
+                if (partes.size > 1) "${partes.size} partes" else null,
+                if (segundos >= 1) duracionCorta(segundos) else null,
+                if (g == primero) "elegido" else null,
+            ).joinToString(" · ")
+            EnFila(g, tipo + cuandoDe(g), detalle)
+        }
+    }
+
+    /** " de las 10:15", " de las 10:15, ayer" o " de las 10:15, 8 dic", sacado del nombre del archivo. */
+    private fun cuandoDe(grupo: String): String {
+        val m = Regex("(\\d{8})_(\\d{4})").find(grupo) ?: return ""
+        val fecha = try {
+            SimpleDateFormat("yyyyMMddHHmm", Locale.US).parse(m.groupValues[1] + m.groupValues[2]) ?: return ""
+        } catch (_: Exception) {
+            return ""
+        }
+        val dia = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val hoy = Date()
+        val ayer = Date(hoy.time - 86_400_000L)
+        val cuando = when (dia.format(fecha)) {
+            dia.format(hoy) -> ""
+            dia.format(ayer) -> ", ayer"
+            else -> ", " + SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(fecha).trimEnd('.')
+        }
+        return " de las " + SimpleDateFormat("HH:mm", Locale.US).format(fecha) + cuando
+    }
+
+    private fun duracionCorta(seg: Double): String {
+        val s = seg.roundToInt()
+        return when {
+            s < 60 -> "$s s"
+            s < 3600 -> "${(s + 30) / 60} min"
+            else -> "${s / 3600} h ${(s % 3600) / 60} min".replace(" 0 min", "")
+        }
+    }
+
+    private fun dialogoFila(aqui: List<EnFila>, laptop: Net.Respuesta?) {
+        val caja = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(8))
+        }
+        val dialogo = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Qué va primero")
+            .setView(ScrollView(this).apply { addView(caja) })
+            .setPositiveButton("Cerrar", null)
+            .create()
+
+        caja.addView(label("Va en orden de grabación. Toca «Primero» en lo que necesites ya. En una reunión pasan " +
+            "adelante todas sus partes.", 13f, C_MUTED).apply { setLineSpacing(0f, 1.2f) })
+
+        caja.addView(overline("EN EL TELÉFONO · POR SUBIR"), lp(top = 18))
+        if (aqui.isEmpty()) {
+            caja.addView(label("Nada por subir: todo llegó a tu laptop.", 14f, C_MUTED), lp(top = 8))
+        }
+        aqui.forEachIndexed { i, x ->
+            val subirYa = {
+                prefs.subirPrimero = x.grupo
+                EcoService.send(this, EcoService.ACTION_UPLOAD)
+                toast("Se sube primero: ${x.texto}")
+                dialogo.dismiss()
+            }
+            caja.addView(filaVista(x.texto, x.detalle, if (i == 0) "Sigue" else "Primero", if (i == 0) null else subirYa), lp(top = 8))
+        }
+
+        caja.addView(overline("EN LA LAPTOP · POR PROCESAR"), lp(top = 22))
+        val datos = laptop?.json
+        when {
+            laptop == null ->
+                caja.addView(label("No pude ver la laptop. ¿Está encendida y conectada?", 14f, C_MUTED), lp(top = 8))
+            datos == null ->
+                caja.addView(label("Actualiza Eco en la laptop para ver su fila desde aquí.", 14f, C_MUTED), lp(top = 8))
+            else -> {
+                datos.optJSONObject("procesando")?.let { p ->
+                    val detalle = listOf("procesando ahora", p.optString("detalle")).filter { it.isNotBlank() }.joinToString(" · ")
+                    caja.addView(filaVista(p.optString("texto"), detalle, null, null), lp(top = 8))
+                }
+                val lista = datos.optJSONArray("fila")
+                val n = lista?.length() ?: 0
+                if (n == 0) {
+                    caja.addView(label(if (datos.has("procesando") && !datos.isNull("procesando"))
+                        "Nada más en espera." else "No hay nada en espera.", 14f, C_MUTED), lp(top = 8))
+                }
+                for (i in 0 until n) {
+                    val x = lista!!.getJSONObject(i)
+                    val texto = x.optString("texto")
+                    val elegido = x.optBoolean("primero")
+                    val detalle = listOf(x.optString("detalle"), if (elegido) "elegido" else "").filter { it.isNotBlank() }.joinToString(" · ")
+                    val grupo = x.optString("grupo")
+                    val adelantar = {
+                        dialogo.dismiss()
+                        Thread {
+                            val ok = Net.filaPrimero(prefs.server, prefs.token, grupo)
+                            runOnUiThread { toast(if (ok) "En la laptop va primero: $texto" else "No pude cambiar el orden en la laptop") }
+                        }.start()
+                    }
+                    caja.addView(filaVista(texto, detalle, if (i == 0) "Sigue" else "Primero", if (i == 0) null else adelantar), lp(top = 8))
+                }
+            }
+        }
+        dialogo.show()
+    }
+
+    /** Una fila de la lista: qué es, el detalle y, a la derecha, «Primero» (o «Sigue» si ya es lo próximo). */
+    private fun filaVista(texto: String, detalle: String, marca: String?, alTocar: (() -> Unit)?): View {
+        val fila = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(10), dp(10))
+            background = rounded(C_SURFACE_2, 14, C_BORDER)
+        }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(label(texto, 15f, C_TEXT, medium = true))
+        if (detalle.isNotBlank()) info.addView(label(detalle, 12f, C_MUTED), lp(top = 2))
+        fila.addView(info, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (marca != null) {
+            fila.addView(label(marca, 13f, if (alTocar != null) C_TEXT else C_ACCENT_SOFT, medium = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                if (alTocar != null) {
+                    background = ripple(rounded(C_BG, 20, 0xFF3E3E46.toInt()), 20)
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "Poner primero: $texto"
+                    setOnClickListener { alTocar() }
+                }
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(44)).apply { marginStart = dp(8) })
+        }
+        return fila
+    }
+
     private var aplicarPendiente = false
     private val aplicarMomento = Runnable { applyMomentSettings() }
 
@@ -1039,7 +1201,16 @@ class MainActivity : Activity() {
         right.addView(statUpload, lp(top = 4))
         stats.addView(left, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         stats.addView(right, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.4f).apply { marginStart = dp(12) })
+        stats.setOnClickListener { mostrarFila() }
         card.addView(stats)
+        // Lo que espera (aquí por subir y en la laptop por procesar): tocas uno y va primero.
+        card.addView(label("Ver la fila y elegir qué va primero ›", 13f, C_ACCENT_SOFT, medium = true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(44)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { mostrarFila() }
+        }, lp(top = 6))
         return card
     }
 

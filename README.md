@@ -113,8 +113,9 @@ gemini_preguntas = true
 
 Así solo sale a internet la reunión a la que le preguntas, y solo cuando le preguntas. Cada pregunta gasta un pedido del cupo gratis.
 
-**Tú eliges quién responde.** Encima de donde escribes la pregunta (en el panel y en la app) está **Responde: Gemini · Ollama**:
+**Tú eliges quién responde.** Encima de donde escribes la pregunta (en el panel y en la app) está **Responde**:
 - **Gemini — rápida y corta:** en segundos, directo y listo para decirlo.
+- **Gemini — detallada:** también en segundos, pero a fondo: la respuesta directa y después, por secciones, los detalles, el porqué, nombres, cifras, fechas, acuerdos y lo que quedó pendiente (de 300 a 700 palabras, según cuánto se habló del tema). Necesita la app **1.3.32** o más nueva para verse bien en el teléfono.
 - **Ollama — larga y ordenada:** en tu laptop; tarda unos minutos, pero responde completo, con viñetas.
 
 Cada respuesta dice quién la dio («Eco · Gemini · 10:31»). Si elegiste Gemini y no pudo (sin internet o sin cupo), responde Ollama y lo verás anotado. Eco recuerda lo que elegiste.
@@ -327,6 +328,10 @@ Si no la instalas, te lo recuerda cada 4 horas.
 - **Pasa algo importante:** toca *Guardar momento*. Vas a sentir una vibración corta.
 - **Con la voz:** di **«Eco, recuérdame…»** (o «Eco, anota…», «Eco, haz…»). Mira la sección [Activar con la voz](#activar-con-la-voz-eco-recuérdame).
 - **Subida:** con Tailscale, los momentos se suben solos desde donde estés mientras la laptop esté encendida. Sin Tailscale, se suben cuando el teléfono está en el mismo Wi-Fi que la laptop. También puedes tocar *Subir ahora*.
+- **¿Necesitas uno ya? Ponlo primero.** Todo va en orden de grabación: primero se sube del teléfono y después la laptop lo transcribe y lo anota. Si hay varios esperando y necesitas uno antes:
+  - **En el teléfono** (app 1.3.32 o más nueva): toca **Ver la fila y elegir qué va primero**, debajo de *Pendiente*. Ves lo que falta subir y lo que espera en la laptop; toca **Primero** en el que necesitas. Lo que eliges aquí también pasa primero en la laptop.
+  - **En el panel:** cuando dice «Procesando un momento y N más en espera», toca **Elegir qué va primero**.
+  - Si eliges una reunión o clase, pasan adelante todas sus partes, también las que todavía no llegan. Lo que ya se está transcribiendo termina primero (no se corta a la mitad). Lo último que eliges va antes que lo que elegiste antes.
 - **Telegram:**
   - te manda cada momento ya analizado;
   - te avisa tres veces al día: a las **8:00 am** (hoy y la semana), a las **12:00** (lo que te falta) y a las **8:00 pm** (cómo estuvo tu día);

@@ -395,10 +395,12 @@ class ChatReunionActivity : Activity() {
         ponerEnviar()
 
         pintarMotores(c)
-        val piensaGemini = piensa && (if (preguntaLocal != null) motorElegido(c) == "gemini"
-            else lista?.optJSONObject(n - 1)?.optString("pedido") == "gemini")
+        val pedido = if (preguntaLocal != null) motorElegido(c) else lista?.optJSONObject(n - 1)?.optString("pedido").orEmpty()
+        val piensaGemini = piensa && pedido.startsWith("gemini")   // "gemini" o "gemini_detalle"
         nota.setTextColor(if (piensa && !piensaGemini && c.optBoolean("ocupada", false)) C_WARN else C_FAINT)
         nota.text = when {
+            piensaGemini && pedido == "gemini_detalle" ->
+                "Gemini está leyendo la grabación completa para responder a fondo; tarda unos segundos."
             piensaGemini -> "Gemini está leyendo la grabación completa; tarda unos segundos."
             piensa && c.optBoolean("ocupada", false) -> "Tu laptop está transcribiendo otra grabación: esta respuesta va a tardar más."
             piensa -> "Ollama está leyendo la grabación en tu laptop; una respuesta larga tarda unos minutos. Puedes salir y volver."
@@ -500,10 +502,10 @@ class ChatReunionActivity : Activity() {
         val cabecera = StringBuilder("Eco")
         if (quien.isNotBlank() && quien != "null") cabecera.append(" · ").append(nombreMotor(quien))
         if (hora.isNotBlank() && estado != "pensando") cabecera.append(" · ").append(hora)
-        if (estado != "pensando" && m.optString("pedido") == "gemini" && quien.isNotBlank() && quien != "null" && quien != "gemini") {
+        if (estado != "pensando" && m.optString("pedido").startsWith("gemini") && quien.isNotBlank() && quien != "null" && quien != "gemini") {
             cabecera.append(" · Gemini no respondió")
         }
-        mensajes.addView(label(cabecera.toString(), 12f, if (quien == "gemini") C_ACCENT_SOFT else C_FAINT), lp(top = 16))
+        mensajes.addView(label(cabecera.toString(), 12f, if (quien.startsWith("gemini")) C_ACCENT_SOFT else C_FAINT), lp(top = 16))
         if (estado == "pensando") {
             if (!desde.containsKey(mid)) desde[mid] = if (mid == -2L) desdeLocal else System.currentTimeMillis()
             mensajes.addView(label("Buscando en la grabación…", 15f, C_MUTED).apply {
@@ -572,10 +574,10 @@ class ChatReunionActivity : Activity() {
             val x = lista!!.getJSONObject(i)
             if (x.optString("clave") == clave) return x.optString("nombre")
         }
-        return if (clave == "gemini") "Gemini" else "Ollama"
+        return if (clave.startsWith("gemini")) "Gemini" else "Ollama"
     }
 
-    /** «Responde: [Gemini · rápida] [Ollama · larga]». Una laptop vieja no manda motores: no se muestra. */
+    /** «Responde: [Gemini · rápida] [Gemini · detallada] [Ollama · larga]». Una laptop vieja no manda motores: no se muestra. */
     private fun pintarMotores(c: JSONObject) {
         val lista = c.optJSONArray("motores")
         motorFila.removeAllViews()
@@ -610,8 +612,11 @@ class ChatReunionActivity : Activity() {
                 setOnClickListener {
                     prefs.motorChat = clave
                     pintarMotores(c)
-                    nota.text = if (clave == "gemini") "Gemini responde en segundos, corto y directo."
-                    else "Ollama responde en tu laptop: tarda más, pero largo y ordenado."
+                    nota.text = when (clave) {
+                        "gemini" -> "Gemini responde en segundos, corto y directo."
+                        "gemini_detalle" -> "Gemini responde a fondo: con los detalles, cifras, fechas y acuerdos que se dijeron."
+                        else -> "Ollama responde en tu laptop: tarda más, pero largo y ordenado."
+                    }
                 }
             }
             motorFila.addView(boton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = if (i < lista.length() - 1) dp(6) else 0 })
